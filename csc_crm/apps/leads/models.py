@@ -26,7 +26,7 @@ class LeadCapture(models.Model):
 
     lead_id = models.CharField(max_length=10, unique=True)
     lead_name = models.CharField(max_length=100,)
-    email = models.EmailField(blank=True, null=True, unique=True)
+    email = models.EmailField(max_length=50, blank=True, null=True, unique=True)
     phone_no = models.CharField(unique=True, max_length=13,)
 
     # Courses come from the Course model (admissions app)
@@ -150,10 +150,6 @@ class LeadCaptureTarget(models.Model):
         help_text="Number of leads to be captured"
     )
 
-    # Stored, not computed live — this is what makes each target
-    # independent. Incremented one lead at a time by the signal in
-    # signals.py, and frozen (is_completed=True) the moment it hits
-    # target_count, so it never changes again after that.
     achieved_count = models.PositiveIntegerField(default=0)
     is_completed = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)

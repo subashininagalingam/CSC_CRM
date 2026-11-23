@@ -52,7 +52,8 @@
       </div>
     </div>
 
-    <a href="{% url 'leads:export_leads_csv' %}{% if request.GET.start %}?start={{ request.GET.start }}&end={{ request.GET.end }}{% endif %}" class="cr-export-btn">
+    {# Export uses the SAME date range the report is showing #}
+    <a href="{% url 'leads:export_leads_csv' %}?{% if range_key %}range={{ range_key }}{% else %}start={{ range_start }}&end={{ range_end }}{% endif %}" class="cr-export-btn">
       <i class="fa-solid fa-download"></i> Export Report
     </a>
   </div>

@@ -272,7 +272,10 @@ def lead_pipeline_view(request):
     if assigned_to:
         leads = leads.filter(assigned_to__id=assigned_to)
 
-    staffs = Staff.objects.filter(role__role_name__in=['BDE', 'Telecall', 'Sales Exec lead'], status='active')
+    staffs = Staff.objects.filter(
+        role__role_name__in=['Sales Exec', 'Sales Exec Lead'],
+        status='active'
+    ).order_by('first_name', 'last_name')
 
     no_results = False
     if (search_query or assigned_to) and leads.count() == 0:
@@ -325,6 +328,9 @@ def lead_pipeline_view(request):
     return render(request, 'leads/pipeline_view.html', context)
 
 # csv download
+# Used by the Pipeline page (search / assigned_to) AND the Conversion Report
+# (range / start / end). The date filter is applied ONLY when a range is sent,
+# so the Pipeline export keeps working exactly as before.
 @leads_permission('lead_view')
 def export_leads_csv(request):
 
@@ -349,6 +355,24 @@ def export_leads_csv(request):
 
     if status:
         leads = leads.filter(initial_status=status)
+
+    # Conversion Report date range (same logic as the report page)
+    has_range = bool(
+        request.GET.get('range', '').strip()
+        or (request.GET.get('start', '').strip() and request.GET.get('end', '').strip())
+    )
+
+    if has_range:
+        import datetime as _dt
+        range_start, range_end, _key, _label = _conversion_report_range(request)
+
+        if range_start and range_end:
+            tz = timezone.get_current_timezone()
+            start_dt = timezone.make_aware(_dt.datetime.combine(range_start, _dt.time.min), tz)
+            end_dt = timezone.make_aware(
+                _dt.datetime.combine(range_end + _dt.timedelta(days=1), _dt.time.min), tz
+            )
+            leads = leads.filter(created_at__gte=start_dt, created_at__lt=end_dt)
 
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="leads.csv"'
@@ -1288,5 +1312,3 @@ def my_lead_capture_target(request):
         'total_count': total_count,
         'page_title': 'My Lead Capture Target',
     }
-
-    return render(request, 'leads/my_target.html', context)

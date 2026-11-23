@@ -151,14 +151,20 @@ def _mark_lead_enrolled(request, student_obj):                         # NEW
         lead.save(update_fields=['initial_status', 'updated_at'])
 
 
+
+@login_required
 def student(request):
     if not (is_admin_manager(request) or is_sales_team(request)):
-        messages.error(request, "You do not have permission to access this page.")
+        messages.error(
+            request,
+            "You do not have permission to access this page."
+        )
         return redirect('staff_dashboard')
 
     student_form = StudentForm()
     admission_form = AdmissionForm()
     enrollment_form = EnrollmentForm()
+
     courses = Course.objects.all()
     is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
@@ -167,108 +173,172 @@ def student(request):
 
     if batch_param and batch_param.isdigit():
         locked_batch = (
-            Batch.objects.select_related('course')
+            Batch.objects
+            .select_related('course')
             .filter(id=batch_param)
             .first()
         )
 
     if request.method == "POST":
+
         student_form = StudentForm(request.POST, request.FILES)
         admission_form = AdmissionForm(request.POST)
         enrollment_form = EnrollmentForm(request.POST, request.FILES)
 
-        if student_form.is_valid() and admission_form.is_valid() and enrollment_form.is_valid():
+        # Validate each form separately for accurate debugging
+        student_valid = student_form.is_valid()
+        admission_valid = admission_form.is_valid()
+        enrollment_valid = enrollment_form.is_valid()
+
+        print("\n========== STUDENT REGISTRATION DEBUG ==========")
+
+        print("STUDENT VALID:", student_valid)
+        print("STUDENT ERRORS:", student_form.errors.as_json())
+
+        print("ADMISSION VALID:", admission_valid)
+        print("ADMISSION ERRORS:", admission_form.errors.as_json())
+
+        print("ENROLLMENT VALID:", enrollment_valid)
+        print("ENROLLMENT ERRORS:", enrollment_form.errors.as_json())
+
+        print("================================================\n")
+
+        if student_valid and admission_valid and enrollment_valid:
+
             enrollment_preview = enrollment_form.save(commit=False)
 
-            if enrollment_preview.batch.course_id != admission_form.cleaned_data['course_name'].id:
+            selected_course = admission_form.cleaned_data['course_name']
+
+            if (
+                not enrollment_preview.batch
+                or enrollment_preview.batch.course_id != selected_course.id
+            ):
                 error_msg = "Selected batch does not belong to selected course."
 
                 if is_ajax:
                     return JsonResponse({
                         'success': False,
-                        'errors': {'batch': [error_msg]}
-                    })
-
-                messages.error(request, error_msg)
-                return render(request, 'admissions/register.html', {
-                    'student_form': student_form,
-                    'admission_form': admission_form,
-                    'enrollment_form': enrollment_form,
-                    'courses': courses,
-                })
-
-            try:
-                with transaction.atomic():
-                    student_obj = student_form.save()
-
-                    for file in request.FILES.getlist("id_proof"):
-                        StudentDocument.objects.create(
-                            student=student_obj,
-                            document_type="id_proof",
-                            document=file
-                        )
-
-                    for file in request.FILES.getlist("certificate"):
-                        StudentDocument.objects.create(
-                            student=student_obj,
-                            document_type="certificate",
-                            document=file
-                        )
-
-                    admission = Admission.objects.create(
-                        student=student_obj,
-                        course_name=admission_form.cleaned_data['course_name'],
-                        status="enrolled"
-                    )
-
-                    enrollment = enrollment_form.save(commit=False)
-                    enrollment.admission = admission
-                    enrollment.save()
-
-                    # the lead of this student becomes "Enrolled"
-                    _mark_lead_enrolled(request, student_obj)          # NEW
-
-                if is_ajax:
-                    return JsonResponse({
-                        'success': True,
-                        'redirect_url': reverse(
-                            'staff_dashboard' if is_sales_team(request)
-                            else 'fee_dashboard'
-                        )
-                    })
-
-                messages.success(request, "Student enrolled successfully!")
-
-                if is_sales_team(request):
-                    return redirect('staff_dashboard')
-
-                return redirect('fee_dashboard')
-
-            except Exception as e:
-                if is_ajax:
-                    return JsonResponse({
-                        'success': False,
                         'errors': {
-                            '__all__': [f"Something went wrong while saving: {e}"]
+                            'batch': [error_msg]
                         }
                     })
 
-                messages.error(
-                    request,
-                    f"Something went wrong while saving the student: {e}"
-                )
+                messages.error(request, error_msg)
+
+            else:
+                try:
+                    with transaction.atomic():
+
+                        # Save student
+                        student_obj = student_form.save()
+
+                        print(
+                            "STUDENT CREATED:",
+                            student_obj.id,
+                            student_obj.first_name
+                        )
+
+                        # Save ID proof documents
+                        for file in request.FILES.getlist("id_proof"):
+                            StudentDocument.objects.create(
+                                student=student_obj,
+                                document_type="id_proof",
+                                document=file
+                            )
+
+                        # Save certificates
+                        for file in request.FILES.getlist("certificate"):
+                            StudentDocument.objects.create(
+                                student=student_obj,
+                                document_type="certificate",
+                                document=file
+                            )
+
+                        # Create admission
+                        admission = Admission.objects.create(
+                            student=student_obj,
+                            course_name=selected_course,
+                            status="enrolled"
+                        )
+
+                        print("ADMISSION CREATED:", admission.id)
+
+                        # Save enrollment
+                        enrollment = enrollment_form.save(commit=False)
+                        enrollment.admission = admission
+                        enrollment.save()
+
+                        print("ENROLLMENT CREATED:", enrollment.id)
+
+                        # Update matching lead status
+                        _mark_lead_enrolled(request, student_obj)
+
+                    print(
+                        "STUDENT REGISTRATION SUCCESS:",
+                        student_obj.id
+                    )
+
+                    if is_ajax:
+                        return JsonResponse({
+                            'success': True,
+                            'message': 'Student enrolled successfully!',
+                            'redirect_url': reverse(
+                                'staff_dashboard'
+                                if is_sales_team(request)
+                                else 'fee_dashboard'
+                            )
+                        })
+
+                    messages.success(
+                        request,
+                        "Student enrolled successfully!"
+                    )
+
+                    if is_sales_team(request):
+                        return redirect('staff_dashboard')
+
+                    return redirect('fee_dashboard')
+
+                except Exception as e:
+
+                    # transaction.atomic automatically rolls back
+                    # all database changes if an exception occurs.
+                    print("\n========== STUDENT SAVE ERROR ==========")
+                    print("ERROR TYPE:", type(e).__name__)
+                    print("ERROR DETAILS:", repr(e))
+                    print("========================================\n")
+
+                    error_msg = (
+                        f"Something went wrong while saving: {str(e)}"
+                    )
+
+                    if is_ajax:
+                        return JsonResponse({
+                            'success': False,
+                            'errors': {
+                                '__all__': [error_msg]
+                            }
+                        })
+
+                    messages.error(request, error_msg)
+
         else:
+            error_msg = "Form validation failed. Please check the fields."
+
             if is_ajax:
+                errors = {
+                    **student_form.errors.get_json_data(),
+                    **admission_form.errors.get_json_data(),
+                    **enrollment_form.errors.get_json_data(),
+                }
+
                 return JsonResponse({
                     'success': False,
-                    'errors': {
-                        **student_form.errors,
-                        **admission_form.errors,
-                        **enrollment_form.errors,
-                    }
+                    'message': error_msg,
+                    'errors': errors
                 })
 
-            messages.error(request, "Form has errors. Please check!")
+            messages.error(request, error_msg)
 
     return render(request, 'admissions/register.html', {
         'student_form': student_form,
@@ -277,7 +347,6 @@ def student(request):
         'courses': courses,
         'locked_batch': locked_batch,
     })
-
 
 def delete_student_document(request, pk):
     if not is_admin_manager(request):

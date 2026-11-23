@@ -962,15 +962,16 @@
 
 /* --------------
    ACTION DROPDOWN
+   position:fixed -> table scroll-la clip aagaadhu, table mela float aagum.
+   top / left JS (toggleActionMenu) set pannum.
  */
 
 .action-menu {
     display: none;
 
-    position: absolute;
-
-    right: 0;
-    top: 45px;
+    position: fixed;
+    top: 0;
+    left: 0;
 
     width: 170px;
 
@@ -984,7 +985,7 @@
 
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
 
-    z-index: 1000;
+    z-index: 2000;
 }
 
 

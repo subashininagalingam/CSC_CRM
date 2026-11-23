@@ -8,6 +8,7 @@ from cloudinary.models import CloudinaryField
 from django.core.exceptions import ValidationError
 
 name_validator = RegexValidator( regex=r'^[A-Za-z ]+$', message="Only alphabets and spaces are allowed.")
+qualification_validator = RegexValidator( regex=r'^[A-Za-z .,]+$', message="Only alphabets, spaces, '.' and ',' are allowed.")
 phone_validator = RegexValidator( regex=r'^[6-9]\d{9}$', message="Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.")
 email_validator = RegexValidator(regex=r'^[\w\.-]+@[\w\.-]+\.\w+$', message="Enter a proper email (example: name@gmail.com)")
 
@@ -22,7 +23,7 @@ class Student(models.Model):
     gender = models.CharField(max_length=10, choices=gender_choice)
     email = models.EmailField(max_length=50, validators=[email_validator], unique=True)
     address = models.TextField(max_length=250, blank=False)
-    educational_qualification = models.CharField(max_length=100, blank=False, validators=[name_validator])
+    educational_qualification = models.CharField(max_length=100, blank=False, validators=[qualification_validator])
     guardian_name = models.CharField(max_length=100, blank=False, validators=[name_validator])
     guardian_phone_no = models.CharField(max_length=10, blank=False, validators=[phone_validator], unique=True)
     photo=CloudinaryField('student_photos/',null=True, blank=True)

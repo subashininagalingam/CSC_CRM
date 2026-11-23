@@ -47,22 +47,52 @@ function toggleFilterMenu() {
 }
 
 
-/* THREE DOT ACTION MENU */
-function toggleActionMenu(button) {
+/* THREE DOT ACTION MENU
+   Menu is position:fixed, so it floats above the table
+   (no clipping, no extra scrollbar). Position is set from the button. */
+function closeAllActionMenus() {
 
-    const currentMenu = button.parentElement.querySelector(".action-menu");
-
-    document.querySelectorAll(".action-menu").forEach(menu => {
-
-        if (menu !== currentMenu) {
-            menu.classList.remove("show");
-        }
-
+    document.querySelectorAll(".action-menu.show").forEach(menu => {
+        menu.classList.remove("show");
     });
 
-    if (currentMenu) {
-        currentMenu.classList.toggle("show");
+}
+
+function toggleActionMenu(button) {
+
+    const wrapper = button.closest(".action-menu-wrapper");
+    const menu = wrapper ? wrapper.querySelector(".action-menu") : null;
+
+    if (!menu) return;
+
+    const wasOpen = menu.classList.contains("show");
+
+    closeAllActionMenus();
+
+    if (wasOpen) return;
+
+    menu.classList.add("show");
+
+    const rect = button.getBoundingClientRect();
+    const menuHeight = menu.offsetHeight;
+    const menuWidth = menu.offsetWidth;
+
+    // below the button; if there is no space, open above it
+    let top = rect.bottom + 6;
+
+    if (top + menuHeight > window.innerHeight - 8) {
+        top = rect.top - menuHeight - 6;
     }
+
+    if (top < 8) top = 8;
+
+    // right edge aligned with the button
+    let left = rect.right - menuWidth;
+
+    if (left < 8) left = 8;
+
+    menu.style.top = top + "px";
+    menu.style.left = left + "px";
 
 }
 
@@ -71,11 +101,7 @@ function toggleActionMenu(button) {
 document.addEventListener("click", function (event) {
 
     if (!event.target.closest(".action-menu-wrapper")) {
-
-        document.querySelectorAll(".action-menu").forEach(menu => {
-            menu.classList.remove("show");
-        });
-
+        closeAllActionMenus();
     }
 
     if (!event.target.closest(".filter-button") &&
@@ -90,3 +116,7 @@ document.addEventListener("click", function (event) {
     }
 
 });
+
+
+window.addEventListener("resize", closeAllActionMenus);
+document.addEventListener("scroll", closeAllActionMenus, true);

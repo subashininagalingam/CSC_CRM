@@ -5,6 +5,10 @@ from .models import *
 from datetime import date
 from django.core.exceptions import ValidationError
 from csc_crm.apps.student_attendance.models import Batch
+
+# Email maximum length (same limit as the Student Register page JS)
+EMAIL_MAX_LENGTH = 40
+
 #==============================Form Validations=======================================
 def validate_image(file):
     ext = os.path.splitext(file.name)[1].lower()
@@ -88,6 +92,11 @@ class StudentForm(forms.ModelForm):
     def clean_email(self):
 
         email = self.cleaned_data.get('email')
+
+        if email and len(email) > EMAIL_MAX_LENGTH:
+            raise forms.ValidationError(
+                f"Email must not exceed {EMAIL_MAX_LENGTH} characters."
+            )
 
         if Student.objects.filter(email=email).exists():
 
