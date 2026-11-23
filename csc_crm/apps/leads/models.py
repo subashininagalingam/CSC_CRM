@@ -26,7 +26,7 @@ class LeadCapture(models.Model):
 
     lead_id = models.CharField(max_length=10, unique=True)
     lead_name = models.CharField(max_length=100,)
-    email = models.EmailField(max_length=50, blank=True, null=True, unique=True)
+    email = models.EmailField(max_length=100, blank=True, null=True, unique=True)
     phone_no = models.CharField(unique=True, max_length=13,)
 
     # Courses come from the Course model (admissions app)

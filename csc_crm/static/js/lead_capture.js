@@ -292,6 +292,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // EMAIL CONFIGURATION
     // ========================================================
 
+    // Maximum characters allowed in the email field
+    const EMAIL_MAX_LENGTH = 40;
+
+
     const allowedEmailDomainEndings = [
         ".com",
         ".in",
@@ -376,6 +380,25 @@ document.addEventListener("DOMContentLoaded", function () {
             if (emailError) {
                 emailError.innerText =
                     "Email is required.";
+            }
+
+            emailInput.classList.add(
+                "error-input"
+            );
+
+            return false;
+        }
+
+
+        // ----------------------------
+        // MAX LENGTH (40)
+        // ----------------------------
+
+        if (email.length > EMAIL_MAX_LENGTH) {
+
+            if (emailError) {
+                emailError.innerText =
+                    `Email must not exceed ${EMAIL_MAX_LENGTH} characters.`;
             }
 
             emailInput.classList.add(
@@ -608,6 +631,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (emailInput) {
 
+        // Browser-level limit: typing / pasting stops at 40 characters
+        emailInput.setAttribute(
+            "maxlength",
+            String(EMAIL_MAX_LENGTH)
+        );
+
         emailInput.addEventListener(
             "input",
             function () {
@@ -626,12 +655,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
                 // Maximum length
-                if (this.value.length > 254) {
+                if (this.value.length > EMAIL_MAX_LENGTH) {
 
                     this.value =
                         this.value.substring(
                             0,
-                            254
+                            EMAIL_MAX_LENGTH
                         );
 
                 }
