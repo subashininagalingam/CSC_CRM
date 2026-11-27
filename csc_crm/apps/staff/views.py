@@ -1,3 +1,4 @@
+from .password_vault import decrypt_password, encrypt_password
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -5,7 +6,7 @@ from django.contrib.auth import authenticate, login as auth_login, logout as aut
 from django.contrib import messages
 from django.utils import timezone
 from django.db.models.functions import TruncMonth
-from django.db.models import Q, Avg, Count, F, FloatField, ExpressionWrapper
+from django.db.models import Q, Avg, Count, Sum, F, FloatField, ExpressionWrapper
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
@@ -87,62 +88,70 @@ def get_staff_attendance_summary(staff, year=None, month=None):
     }
 
 
-def get_weekly_performance(staff, year, month):
+def get_weekly_performance(staff, year, month, team=False):
     """
-    Revenue graph data: {1: amount, ... 5: amount} for one staff member / month.
+    Graph data: {1: leads, ... 5: leads} for one month, as plain NUMBERS of leads.
 
-    Revenue = course fee of every ENROLLED admission of a student who came from a lead
-    assigned to this staff member, put in the week (1-7, 8-14, 15-21, 22-28, 29-end)
-    of the enrollment start date.
+    A lead is counted once it is ENROLLED: an enrolled lead assigned to this staff
+    member (or, with team=True, to anyone in the Sales department) whose student has
+    an enrolled admission starting in this month.  Each lead is counted once, in the
+    week (1-7, 8-14, 15-21, 22-28, 29-end) of its first enrollment start date.
     """
-    amounts = {week: 0 for week in range(1, 6)}
+    counts = {week: 0 for week in range(1, 6)}
 
-    lead_phones = list(
-        LeadCapture.objects.filter(
-            assigned_to=staff,
-            initial_status="enrolled"
-        ).values_list("phone_no", flat=True)
-    )
+    lead_qs = LeadCapture.objects.filter(initial_status="enrolled")
+    if team:
+        lead_qs = lead_qs.filter(assigned_to__department__dept_name="Sales")
+    else:
+        lead_qs = lead_qs.filter(assigned_to=staff)
+
+    lead_phones = list(lead_qs.values_list("phone_no", flat=True))
 
     if not lead_phones:
-        return amounts
+        return counts
 
     enrollments = Enrollment.objects.filter(
         admission__student__phone_no__in=lead_phones,
         admission__status="enrolled",
         start_date__year=year,
         start_date__month=month,
-    ).select_related("admission__course_name")
+    ).select_related("admission__student").order_by("start_date", "id")
 
+    counted = set()
     for enrollment in enrollments:
+        phone = enrollment.admission.student.phone_no
+        if phone in counted:
+            continue
+        counted.add(phone)
         week = min((enrollment.start_date.day - 1) // 7 + 1, 5)
-        amounts[week] += enrollment.admission.course_name.course_fee or 0
+        counts[week] += 1
 
-    return amounts
+    return counts
 
 
 # Roles whose Performance Overview is measured in Lead Capture Targets (leads),
-# not in revenue (Rs).  Same data logic for both roles.
+# not in leads converted.  Same data logic for both roles.
 LEAD_CAPTURE_PERFORMANCE_ROLES = ['Digital Marketing', 'Marketing Lead']
 
 
 def get_lead_capture_performance(staff, year, month):
     """
     Performance of a Digital Marketing / Marketing Lead member for ONE month,
-    based ONLY on their COMPLETED Lead Capture Targets (Leads -> Lead Capture
-    Target).  A target that is still in progress or expired counts as 0 -
-    only targets with is_completed=True are "completed".
+    based on the leads they have captured against their Lead Capture Targets
+    (Leads -> Lead Capture Target).  It uses `achieved_count`, so partial
+    progress counts too: a target of 8 leads with 4 captured = 4 completed, 50%.
 
     Returns
-        weeks      {1: leads, ... 5: leads}  completed-target leads, put in the
-                   week (1-7, 8-14, 15-21, 22-28, 29-end) of the completion date
+        weeks      {1: leads, ... 5: leads}  captured leads, put in the week
+                   (1-7, 8-14, 15-21, 22-28, 29-end) of the target's last
+                   activity (completion date, or the last progress update)
         target     total leads of the targets that belong to this month
-        completed  total leads of the targets completed in this month
+        completed  total leads captured in this month
         percent    completed / target, max 100
         targets_total / targets_completed   number of targets (for the KPI card)
 
     A target belongs to the month when its date range overlaps the month, or
-    when it was completed in that month.
+    when its last activity was in that month.
     """
     last_day = calendar.monthrange(year, month)[1]
     month_start = datetime(year, month, 1).date()
@@ -152,21 +161,26 @@ def get_lead_capture_performance(staff, year, month):
 
     targets = LeadCaptureTarget.objects.filter(assigned_to=staff)
 
-    month_targets = targets.filter(
-        Q(start_date__lte=month_end, end_date__gte=month_start) |
-        Q(is_completed=True, completed_at__date__gte=month_start,
-          completed_at__date__lte=month_end)
-    ).distinct()
+    def activity_date(t):
+        # when the leads of this target were last captured
+        stamp = t.completed_at if (t.is_completed and t.completed_at) else t.updated_at
+        return timezone.localtime(stamp).date()
 
-    completed_targets = [
-        t for t in month_targets
-        if t.is_completed and t.completed_at
-        and month_start <= timezone.localtime(t.completed_at).date() <= month_end
+    month_targets = [
+        t for t in targets
+        if (t.start_date <= month_end and t.end_date >= month_start)
+        or (t.achieved_count and month_start <= activity_date(t) <= month_end)
     ]
 
-    for t in completed_targets:
-        day = timezone.localtime(t.completed_at).day
-        weeks[min((day - 1) // 7 + 1, 5)] += t.target_count
+    captured_targets = 0
+    for t in month_targets:
+        if not t.achieved_count:
+            continue
+        when = activity_date(t)
+        if month_start <= when <= month_end:
+            weeks[min((when.day - 1) // 7 + 1, 5)] += t.achieved_count
+            if t.is_completed:
+                captured_targets += 1
 
     target_total = sum(t.target_count for t in month_targets)
     completed_total = sum(weeks.values())
@@ -180,8 +194,111 @@ def get_lead_capture_performance(staff, year, month):
         'target': target_total,
         'completed': completed_total,
         'percent': percent,
-        'targets_total': month_targets.count(),
-        'targets_completed': len(completed_targets),
+        'targets_total': len(month_targets),
+        'targets_completed': captured_targets,
+    }
+
+
+# Roles whose Performance Overview is measured in Sales (Enrollment) Targets
+SALES_PERFORMANCE_ROLES = ['Sales Exec', 'Sales Exec Lead']
+
+
+def get_sales_target_performance(staff, year, month, team=False):
+    """
+    Performance of a Sales Exec / Sales Exec Lead for ONE month, from the
+    Sales Targets (Leads -> Enrollment Target).  Same counting rule as
+    SalesTarget.stats: leads assigned inside the target period, of which the
+    ones with initial_status='enrolled' are completed.
+
+    team=True -> targets of everyone in the Sales department (added up).
+
+    Returns the same keys as get_lead_capture_performance:
+        weeks      {1: n, ... 5: n}  enrolled leads, put in the week
+                   (1-7, 8-14, 15-21, 22-28, 29-end) in which the lead was ASSIGNED
+        assigned   leads assigned inside the target periods
+        target     enrollments required
+        completed  enrolled leads
+        extra      enrollments above the requirement
+        percent    completed / target, max 100.  While any member is still
+                   short, it stays below 100 and one member's extra does not
+                   cover that shortfall.
+        targets_total / targets_completed   number of targets (for the KPI card)
+
+    A target that runs over two months only counts, in each month, the leads
+    assigned in that month.
+    """
+    last_day = calendar.monthrange(year, month)[1]
+    month_start = datetime(year, month, 1).date()
+    month_end = datetime(year, month, last_day).date()
+
+    weeks = {week: 0 for week in range(1, 6)}
+
+    targets = SalesTarget.objects.filter(
+        start_date__lte=month_end,
+        end_date__gte=month_start,
+    )
+
+    if team:
+        targets = targets.filter(assigned_to__department__dept_name='Sales')
+    else:
+        targets = targets.filter(assigned_to=staff)
+
+    targets = list(targets)
+
+    assigned_total = 0
+    required_total = 0
+    met_total = 0
+    extra_total = 0
+
+    for t in targets:
+        rows = LeadCapture.objects.filter(
+            assigned_to_id=t.assigned_to_id
+        ).values_list('assigned_at', 'created_at', 'initial_status')
+
+        assigned = 0
+        enrolled_days = []
+
+        for assigned_at, created_at, status in rows:
+            day = timezone.localtime(assigned_at or created_at).date()
+
+            if not (max(t.start_date, month_start) <= day <= min(t.end_date, month_end)):
+                continue
+
+            assigned += 1
+
+            if status == 'enrolled':
+                enrolled_days.append(day)
+
+        for day in enrolled_days:
+            weeks[min((day.day - 1) // 7 + 1, 5)] += 1
+
+        # ceil(assigned * percent / 100), as in SalesTarget.stats
+        needed = -(-(assigned * t.required_percent) // 100)
+
+        assigned_total += assigned
+        required_total += needed
+        met_total += min(len(enrolled_days), needed)
+        extra_total += max(len(enrolled_days) - needed, 0)
+
+    completed_total = sum(weeks.values())
+
+    if required_total == 0:
+        percent = 0
+    elif met_total < required_total:
+        # an unmet target never rounds up to 100
+        percent = min(round(met_total * 100 / required_total), 99)
+    else:
+        percent = 100               # never goes above 100
+
+    return {
+        'weeks': weeks,
+        'assigned': assigned_total,
+        'target': required_total,
+        'completed': completed_total,
+        'extra': extra_total,
+        'percent': percent,
+        'targets_total': len(targets),
+        'targets_completed': sum(1 for t in targets if t.is_achieved),
     }
 
 
@@ -401,6 +518,9 @@ def staff_login(request):
 
 def staff_logout(request):
     """Logout current user"""
+    # read and discard every leftover message so only the logout message shows
+    for _ in messages.get_messages(request):
+        pass
     auth_logout(request)
     messages.success(request, 'Logged out successfully.')
     return redirect('staff_login')
@@ -436,17 +556,19 @@ def staff_management(request):
         .order_by('-created_at')
     )
 
-    # Sales Exec Lead -> Sales department only (excluding own record)
+    # Sales Exec Lead -> only their team members (Sales department),
+    # never themselves and never another Sales Exec Lead
     if my_role == 'Sales Exec Lead':
         queryset = queryset.filter(
             department__dept_name='Sales'
-        ).exclude(id=my_staff.id)
+        ).exclude(id=my_staff.id).exclude(role__role_name__in=LEAD_VIEW_DEPARTMENTS)
 
-    # Marketing Lead -> Marketing department only (excluding own record)
+    # Marketing Lead -> only their team members (Marketing department),
+    # never themselves and never another Marketing Lead
     elif my_role == 'Marketing Lead':
         queryset = queryset.filter(
             department__dept_name='Marketing'
-        ).exclude(id=my_staff.id)
+        ).exclude(id=my_staff.id).exclude(role__role_name__in=LEAD_VIEW_DEPARTMENTS)
 
     # Admin, Manager, HR -> all departments, but excluding own record
     else:
@@ -596,6 +718,7 @@ def add_staff(request):
             )
 
             staff.user = user
+            staff.password_copy = encrypt_password(password)
             staff.save()
 
             for document in documents:
@@ -710,6 +833,9 @@ def edit_staff(request, id):
             # Password empty -> old password remains
             password = form.cleaned_data.get('password')
 
+            if password:
+                staff.password_copy = encrypt_password(password)
+
             staff.save()
 
             # The login account is the linked User (Staff has no password of its own)
@@ -741,6 +867,9 @@ def edit_staff(request, id):
         'form': form,
         'staff': staff,
         'page_title': 'Edit Staff',
+
+        # current password, shown masked behind the eye icon (Admin / Manager only)
+        'current_password': decrypt_password(staff.password_copy),
 
         # IMPORTANT FOR JS
         'staff_roles_map': _get_staff_roles_map(),
@@ -838,7 +967,7 @@ def export_staff(request):
     writer = csv.writer(response)
     writer.writerow([
         'Employee ID', 'Name', 'Email', 'Phone', 'Role', 'Department',
-        'Status', 'Monthly Target', 'Performance Rating', 'Date of Joining'
+        'Status', 'Performance Rating', 'Date of Joining'
     ])
 
     # Get all staff (Admin's own record excluded — same as Staff Management list)
@@ -909,9 +1038,12 @@ def _lead_can_view(my_staff, staff):
     dept = LEAD_VIEW_DEPARTMENTS.get(my_staff.role.role_name)
     if not dept:
         return False
-    return staff.id == my_staff.id or bool(
-        staff.department and staff.department.dept_name == dept
-    )
+    if staff.id == my_staff.id:
+        return True
+    # team members only: same department, and not another team lead
+    if staff.role and staff.role.role_name in LEAD_VIEW_DEPARTMENTS:
+        return False
+    return bool(staff.department and staff.department.dept_name == dept)
 
 # ===================================== STAFF OVERVIEW =========================
 
@@ -955,28 +1087,42 @@ def overview(request, staff_id=None):
     else:
         last_year, last_month = today.year, today.month - 1
 
-    # Digital Marketing / Marketing Lead: performance = COMPLETED Lead Capture
-    # Targets (leads).  Every other role keeps the revenue-based calculation.
-    uses_lead_capture = bool(
-        staff.role and staff.role.role_name in LEAD_CAPTURE_PERFORMANCE_ROLES
-    )
+    # A Sales Exec Lead opening their own overview works on the whole Sales team
+    # (same people as their Staff Management list).
+    team_view = bool(my_role == 'Sales Exec Lead' and staff.id == my_staff.id)
 
-    if uses_lead_capture:
+    # Targets are assigned in the LEADS module (no target field in Staff).
+    # Sales Exec / Sales Exec Lead -> Sales (Enrollment) Targets
+    # every other role             -> Lead Capture Targets
+    uses_lead_capture = True      # template: show values as counts, not rupees
+    is_sales_performance = staff.role.role_name in SALES_PERFORMANCE_ROLES
+
+    if is_sales_performance:
+        perf_this = get_sales_target_performance(
+            staff, today.year, today.month, team=team_view
+        )
+        perf_last = get_sales_target_performance(
+            staff, last_year, last_month, team=team_view
+        )
+    else:
         perf_this = get_lead_capture_performance(staff, today.year, today.month)
         perf_last = get_lead_capture_performance(staff, last_year, last_month)
-        week_amounts = perf_this['weeks']
-        week_amounts_last = perf_last['weeks']
-    else:
-        perf_this = None
-        week_amounts = get_weekly_performance(staff, today.year, today.month)
-        week_amounts_last = get_weekly_performance(staff, last_year, last_month)
 
+    week_amounts = perf_this['weeks']
+    week_amounts_last = perf_last['weeks']
     week_data_this = [week_amounts.get(i, 0) for i in range(1, 6)]
     week_data_last = [week_amounts_last.get(i, 0) for i in range(1, 6)]
     completed_amount = sum(week_data_this)
 
     # === KPI: LEADS ===
-    leads = LeadCapture.objects.filter(assigned_to=staff)
+    # A Sales Exec Lead opening their own overview sees their whole team's leads
+    # (the same people as their Staff Management list).
+    if team_view:
+        leads = LeadCapture.objects.filter(
+            assigned_to__department__dept_name='Sales'
+        )
+    else:
+        leads = LeadCapture.objects.filter(assigned_to=staff)
     assigned_leads = leads.count()
     converted_leads = leads.filter(initial_status="enrolled").count()
     pending_leads = leads.filter(
@@ -984,16 +1130,9 @@ def overview(request, staff_id=None):
     ).count()
     recent_leads = leads.order_by("-created_at", "-id")[:5]
 
-    # === TARGET PROGRESS ===
-    if uses_lead_capture:
-        target_amount = perf_this['target']
-        progress_percentage = perf_this['percent']
-    else:
-        target_amount = float(staff.monthly_target or 0)
-        progress_percentage = (
-            round((completed_amount / target_amount) * 100) if target_amount > 0 else 0
-        )
-        progress_percentage = min(progress_percentage, 100)
+        # === TARGET PROGRESS (from the Leads module targets) ===
+    target_amount = perf_this['target']
+    progress_percentage = perf_this['percent']
 
     # === ATTENDANCE (this month - same numbers as the Attendance page) ===
     today_attendance = Attendance.objects.filter(
@@ -1033,6 +1172,7 @@ def overview(request, staff_id=None):
         "recent_leads": recent_leads,
 
         "uses_lead_capture": uses_lead_capture,
+        "is_sales_performance": is_sales_performance,
         "performance_target": target_amount,
         "targets_total": perf_this['targets_total'] if perf_this else 0,
         "targets_completed": perf_this['targets_completed'] if perf_this else 0,
@@ -1041,6 +1181,9 @@ def overview(request, staff_id=None):
         "week_data_last": week_data_last,
         "completed_amount": completed_amount,
         "progress_percentage": progress_percentage,
+        "progress_bar_percentage": min(progress_percentage, 100),
+        "target_assigned_leads": perf_this.get('assigned', 0),
+        "extra_enrolled": perf_this.get('extra', 0),
         "week_amounts": week_amounts,
         "weekly_targets": weekly_targets,
 
@@ -1091,7 +1234,6 @@ def staff_export(request, id):
         'Role',
         'Department',
         'Status',
-        'Monthly Target',
         'Performance Rating',
         'Date Of Joining'
     ])
@@ -2206,29 +2348,37 @@ def staff_dashboard(request):
     # LEAD DASHBOARD
     # ================================
 
-    total_leads = LeadCapture.objects.count()
+    # Sales Exec Lead sees only their own team's leads (Sales department)
+    if my_staff and my_staff.role and my_staff.role.role_name == 'Sales Exec Lead':
+        lead_pool = LeadCapture.objects.filter(
+            assigned_to__department__dept_name='Sales'
+        )
+    else:
+        lead_pool = LeadCapture.objects.all()
 
-    new_leads = LeadCapture.objects.filter(
+    total_leads = lead_pool.count()
+
+    new_leads = lead_pool.filter(
         initial_status='new'
     ).count()
 
-    contacted_leads = LeadCapture.objects.filter(
+    contacted_leads = lead_pool.filter(
         initial_status='contacted'
     ).count()
 
-    interested_leads = LeadCapture.objects.filter(
+    interested_leads = lead_pool.filter(
         initial_status='interested'
     ).count()
 
-    demo_leads = LeadCapture.objects.filter(
+    demo_leads = lead_pool.filter(
         initial_status='demo_scheduled'
     ).count()
 
-    enrolled_leads = LeadCapture.objects.filter(
+    enrolled_leads = lead_pool.filter(
         initial_status='enrolled'
     ).count()
 
-    lost_leads = LeadCapture.objects.filter(
+    lost_leads = lead_pool.filter(
         initial_status='lost'
     ).count()
 
@@ -2467,7 +2617,7 @@ def staff_dashboard(request):
 
         # '-id' breaks ties: leads created in the same instant (same created_at)
         # must still come newest first
-        recent_leads = LeadCapture.objects.select_related(
+        recent_leads = lead_pool.select_related(
             'assigned_to'
         ).order_by(
             '-created_at', '-id'
@@ -2495,6 +2645,7 @@ def staff_dashboard(request):
     marketing_team_target_count = 0
     marketing_team_achieved_count = 0
     marketing_team_progress_percent = 0
+    marketing_team_completed_percent = 0
 
     if (
         my_staff
@@ -2575,6 +2726,11 @@ def staff_dashboard(request):
             ).count()
         )
 
+        marketing_team_completed_percent = (
+            round(marketing_team_targets_completed * 100 / marketing_team_targets_total)
+            if marketing_team_targets_total else 0
+        )
+
         marketing_team_targets_expired = (
             marketing_team_targets_qs.filter(
                 is_completed=False,
@@ -2606,7 +2762,7 @@ def staff_dashboard(request):
     # =====================================================
 
     # Same follow-up rules as the Follow-Up page (leads app)
-    pending_followups = LeadCapture.objects.filter(
+    pending_followups = lead_pool.filter(
         followup_completed=False
     ).exclude(
         initial_status__in=[
@@ -2629,7 +2785,7 @@ def staff_dashboard(request):
         next_followup_date__lt=today
     ).count()
 
-    completed_today = LeadCapture.objects.filter(
+    completed_today = lead_pool.filter(
         followup_completed=True,
         followup_completed_at__date=today
     ).count()
@@ -2945,6 +3101,7 @@ def staff_dashboard(request):
         'marketing_team_target_count': marketing_team_target_count,
         'marketing_team_achieved_count': marketing_team_achieved_count,
         'marketing_team_progress_percent': marketing_team_progress_percent,
+        'marketing_team_completed_percent': marketing_team_completed_percent,
     }
 
     return render(

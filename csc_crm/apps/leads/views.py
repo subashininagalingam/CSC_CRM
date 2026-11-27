@@ -22,6 +22,7 @@ from .permissions import (
     scope_calls,
     ensure_lead_access,
     ui_flags,
+    ROLE_GROUPS,
 )
 
 
@@ -79,7 +80,7 @@ def lead_capture_list(request):
 
     return render(request, 'leads/lead_list.html', context)
 
-@leads_permission('lead_create', json=True)
+@leads_permission('lead_update', json=True)
 def check_lead_exists(request):
 
     email = request.GET.get('email')
@@ -91,8 +92,11 @@ def check_lead_exists(request):
         'phone_exists': False
     }
 
+    # Sales Exec: only their own leads are checked (no look-up of other leads)
+    base = scope_leads(request, LeadCapture.objects.all())
+
     if email:
-        qs = LeadCapture.objects.filter(email=email)
+        qs = base.filter(email=email)
 
         if lead_id:
             qs = qs.exclude(id=lead_id)
@@ -102,7 +106,7 @@ def check_lead_exists(request):
     if phone:
         # Accept either the 10 digits typed in the form or a stored +91 number
         digits = ''.join(ch for ch in phone if ch.isdigit())[-10:]
-        qs = LeadCapture.objects.filter(phone_no=f'{digits}')
+        qs = base.filter(phone_no=f'{digits}')
 
         if lead_id:
             qs = qs.exclude(id=lead_id)
@@ -198,14 +202,28 @@ def lead_capture_create(request):
     return render(request, 'leads/lead_list.html', context)
 
 # Update leads
-@leads_permission('lead_edit')
+# Admin / Sales Lead  -> every field
+# Sales Exec          -> own lead only, ONLY next follow-up date + status
+# ENROLLED lead       -> locked for everyone, cannot be edited
+@leads_permission('lead_update')
 @require_http_methods(['GET','POST'])
 def lead_capture_update(request, id):
     lead = get_object_or_404(LeadCapture, id=id)
     ensure_lead_access(request, lead)
 
+    # Once a lead is enrolled it is final: no edit page, no save
+    if lead.initial_status == 'enrolled':
+        messages.error(request, 'Enrolled leads cannot be edited.')
+        return redirect('leads:lead_capture_details', id=lead.id)
+
+    limited = not has_permission(request, 'lead_edit')
+
     if request.method == 'POST':
-        form = LeadCaptureForm(request.POST, instance=lead)
+
+        if limited:
+            form = LeadStatusForm(request.POST, instance=lead)
+        else:
+            form = LeadCaptureForm(request.POST, instance=lead)
 
         if form.is_valid():
             updated_lead = form.save()
@@ -220,25 +238,41 @@ def lead_capture_update(request, id):
         else:
             print(form.errors)
 
+            if limited:
+                for field, errors in form.errors.items():
+                    for error in errors:
+                        messages.error(request, f'{field}: {error}')
+
+                # show the normal (locked) form again
+                form = LeadCaptureForm(instance=lead)
+
     else:
         form = LeadCaptureForm(instance=lead)
 
+    # Sales Exec: every field except follow-up date + status is disabled
+    if limited:
+        lock_form_for_status_edit(form)
+
+    # Sales Exec -> only their own leads in the side lists
+    visible_leads = scope_leads(request, LeadCapture.objects.all())
+
     today = timezone.localdate()
 
-    recent_leads = LeadCapture.objects.filter(
+    recent_leads = visible_leads.filter(
         enquiry_date=today
     ).order_by('-created_at')[:5]
 
-    status_counts = LeadCapture.objects.values(
+    status_counts = visible_leads.values(
         'initial_status'
     ).annotate(count=Count('id'))
 
-    leads = LeadCapture.objects.all().order_by('-created_at')
+    leads = visible_leads.order_by('-created_at')
 
     context = {
         'form': form,
         'lead': lead,
         'leads': leads,
+        'limited_edit': limited,
         'page_title': f'Edit Lead - {lead.lead_name}',
         'recent_leads': recent_leads,
         'status_counts': status_counts,
@@ -246,8 +280,6 @@ def lead_capture_update(request, id):
     }
 
     return render(request, 'leads/lead_list.html', context)
-
-
 
 # PIPELINE VIEW
 @leads_permission('lead_view')
@@ -571,8 +603,9 @@ def followup_shedule(request):
         next_followup_date__gt=today
     )
 
+    # Completed = marked completed by hand OR the lead is already enrolled
     completed_followups = followups.filter(
-        followup_completed=True
+        Q(followup_completed=True) | Q(initial_status='enrolled')
     )
 
     # Summary Cards
@@ -612,6 +645,12 @@ def followup_shedule(request):
     page_number = request.GET.get('page', 1)
 
     page_obj = paginator.get_page(page_number)
+
+    # Enrolled lead -> follow-up is automatically "Completed"
+    for lead in page_obj:
+        lead.followup_done = (
+            lead.followup_completed or lead.initial_status == 'enrolled'
+        )
 
     context = {
 
@@ -817,6 +856,29 @@ def is_target_assigner(user):
     return group_of_user(user) in PERMISSIONS['target_manage']
 
 
+def _marketing_member_role_filter():
+    """Q() that matches targets whose staff has a Marketing member role,
+    taken from permissions.ROLE_GROUPS."""
+    role_filter = Q()
+
+    for role, group in ROLE_GROUPS.items():
+        if group == 'marketing_emp':
+            role_filter |= Q(assigned_to__role__role_name__iexact=role)
+
+    return role_filter
+
+
+def _flash_form_errors(request, form):
+    for field, errors in form.errors.items():
+        label = ''
+
+        if field != '__all__':
+            label = f"{form.fields[field].label or field}: "
+
+        for error in errors:
+            messages.error(request, f'{label}{error}')
+
+
 # ==========================================================
 # PERMISSION HELPER
 # ADMIN / MANAGER -> ANY TARGET
@@ -924,8 +986,8 @@ def lead_capture_target(request):
     else:
 
         # Marketing Lead
-        # Can see Marketing Lead + Marketing Member targets
-        # except their own
+        # Sees only the Marketing member team
+        # (not their own target, not other Marketing Leads)
 
         targets = LeadCaptureTarget.objects.select_related(
             'assigned_to',
@@ -936,12 +998,7 @@ def lead_capture_target(request):
             'assigned_by__department',
             'assigned_by__user',
         ).filter(
-            assigned_to__role__role_name__in=[
-                'Marketing Lead',
-                'Marketing Member',
-                'Digital Marketing',
-                'Content Creator',
-            ]
+            _marketing_member_role_filter()
         ).exclude(
             assigned_to=staff
         )
@@ -957,15 +1014,14 @@ def lead_capture_target(request):
     # ADMIN / MANAGER -> ANY TARGET
     # MARKETING LEAD  -> ONLY TARGETS ASSIGNED BY THEM
     # HR              -> VIEW ONLY
-    # COMPLETED TARGET -> BOTH BUTTONS DISABLED
     # ==========================================================
 
     for target in targets:
 
         can_manage = can_manage_target(request, target)
 
-        target.can_edit = can_manage and not target.is_completed
-        target.can_delete = can_manage and not target.is_completed
+        target.can_edit = can_manage
+        target.can_delete = can_manage
 
     # ==========================================================
     # STATUS COUNTS
@@ -992,6 +1048,22 @@ def lead_capture_target(request):
     total_count = len(targets)
 
     # ==========================================================
+    # PAGINATION (after the counts, so the cards show all targets)
+    # ==========================================================
+
+    paginator = Paginator(targets, 10)
+
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    page_range = list(
+        paginator.get_elided_page_range(
+            page_obj.number,
+            on_each_side=1,
+            on_ends=1
+        )
+    )
+
+    # ==========================================================
     # FORMS
     # ==========================================================
 
@@ -1006,7 +1078,9 @@ def lead_capture_target(request):
     # ==========================================================
 
     context = {
-        'targets': targets,
+        'targets': page_obj,
+        'page_obj': page_obj,
+        'page_range': page_range,
 
         'form': form,
         'edit_form': edit_form,
@@ -1040,81 +1114,42 @@ def lead_capture_target(request):
 # ==========================================================
 
 @leads_permission('target_manage')
-@require_http_methods(['GET', 'POST'])
+@require_http_methods(['POST'])
 def lead_capture_target_assign(request):
 
-    if request.method == 'POST':
+    # Get logged-in user's Staff record
+    staff = getattr(request.user, 'staff_profile', None)
 
-        form = LeadCaptureTargetForm(
-            request.POST,
-            user=request.user
+    if not staff:
+        messages.error(request, 'Staff profile not found for the logged-in user.')
+        return redirect('leads:lead_capture_target')
+
+    form = LeadCaptureTargetForm(request.POST, user=request.user)
+
+    if form.is_valid():
+
+        target = form.save(commit=False)
+
+        target.assigned_by = staff
+        target.start_date = timezone.localdate()
+
+        # initial progress
+        target.achieved_count = 0
+        target.is_completed = False
+        target.completed_at = None
+
+        target.save()
+
+        messages.success(
+            request,
+            f'Lead target successfully assigned to '
+            f'{target.assigned_to.full_name()}.'
         )
-
-        if form.is_valid():
-
-            target = form.save(commit=False)
-
-            # Get logged-in user's Staff record
-            staff = getattr(
-                request.user,
-                'staff_profile',
-                None
-            )
-
-            if not staff:
-                messages.error(
-                    request,
-                    'Staff profile not found for the logged-in user.'
-                )
-                return redirect(
-                    'leads:lead_capture_target'
-                )
-
-            # ==========================================
-            # WHO ASSIGNED THE TARGET
-            # ==========================================
-
-            target.assigned_by = staff
-
-            # ==========================================
-            # TARGET START DATE
-            # ==========================================
-
-            target.start_date = timezone.localdate()
-
-            # ==========================================
-            # INITIAL PROGRESS
-            # ==========================================
-
-            target.achieved_count = 0
-            target.is_completed = False
-            target.completed_at = None
-
-            target.save()
-
-            messages.success(
-                request,
-                f'Lead target successfully assigned to '
-                f'{target.assigned_to.full_name()}.'
-            )
-
-            return redirect(
-                'leads:lead_capture_target'
-            )
 
     else:
+        _flash_form_errors(request, form)
 
-        form = LeadCaptureTargetForm(
-            user=request.user
-        )
-
-    return render(
-        request,
-        'leads/lead_capture_target.html',
-        {
-            'form': form,
-        }
-    )
+    return redirect('leads:lead_capture_target')
 
 
 # ==========================================================
@@ -1149,7 +1184,17 @@ def lead_capture_target_update(request, pk):
 
     if form.is_valid():
 
-        form.save()
+        updated = form.save(commit=False)
+
+        # target count may have changed -> recalculate completion
+        if updated.achieved_count >= updated.target_count:
+            updated.is_completed = True
+            updated.completed_at = updated.completed_at or timezone.now()
+        else:
+            updated.is_completed = False
+            updated.completed_at = None
+
+        updated.save()
 
         messages.success(
             request,
@@ -1160,14 +1205,7 @@ def lead_capture_target_update(request, pk):
 
     else:
 
-        for field, errors in form.errors.items():
-
-            for error in errors:
-
-                messages.error(
-                    request,
-                    f'{field}: {error}'
-                )
+        _flash_form_errors(request, form)
 
     return redirect(
         'leads:lead_capture_target'
@@ -1312,3 +1350,5 @@ def my_lead_capture_target(request):
         'total_count': total_count,
         'page_title': 'My Lead Capture Target',
     }
+
+    return render(request, 'leads/my_target.html', context)

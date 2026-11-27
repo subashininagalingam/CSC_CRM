@@ -85,7 +85,7 @@
         <div class="cr-card-label">Enrolled</div>
       </div>
     </div>
-    <div class="cr-card-value" style="color:#22c55e">{{ enrolled_leads }}</div>
+    <div class="cr-card-value" style="color:#16a34a">{{ enrolled_leads }}</div>
     <div class="cr-card-sub">
       <span>{% if total_leads %}{{ enrolled_leads|floatformat:0 }}{% else %}0{% endif %}%</span> of total
     </div>
@@ -208,7 +208,9 @@ const stageData = {
     Number("{{ enrolled_leads|default:0 }}"),
     Number("{{ lost_leads|default:0 }}")
   ],
-  colors: ['#3b82f6','#06b6d4','#f59e0b','#22c55e','#ef4444']
+  /* Same colours as Pipeline View:
+     New = navy, Contacted = orange, Demo Scheduled = cyan, Enrolled = green, Lost = red */
+  colors: ['#262170','#f59e0b','#06b6d4','#16a34a','#ef4444']
 };
 
 const sourceRows = [
@@ -240,7 +242,7 @@ function drawSparkline(id, data, color){
   });
 }
 drawSparkline('sparkTotal',  [3,8,12,9,15,18,20,23],          '#3b82f6');
-drawSparkline('sparkEnroll', [1,2,3,4,4,5,6,7],               '#22c55e');
+drawSparkline('sparkEnroll', [1,2,3,4,4,5,6,7],               '#16a34a');
 drawSparkline('sparkLost',   [0,0,1,1,2,1,2,2],               '#ef4444');
 drawSparkline('sparkRate',   [10,15,20,18,25,28,30,30.43],    '#0ea5e9');
 

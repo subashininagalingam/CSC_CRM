@@ -18,7 +18,7 @@ View Student
 
     <!-- Page Header -->
     <div class="page-header">
-        <a href="{% url 'student_list' %}" class="link">
+        <a href="{{ back_url }}" class="link">
             <button class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back</button>
         </a>
         <div class="page-title">
@@ -311,8 +311,8 @@ View Student
                     <div class="quick-actions">
                         <h4>Quick Actions</h4>
                         <div class="qa-buttons">
-                            <a href="{% url 'edit_student' student.id %}" class="qa-btn qa-status"><i class="fa-solid fa-rotate"></i> Update Status</a>
-                            <a href="{% url 'delete_student' student.id %}" class="qa-btn qa-delete" onclick="confirmDelete(event, this.href)"><i class="fa-solid fa-trash" ></i> Delete Student</a>
+                            <a href="{% url 'edit_student' student.id %}?next={{ back_url|urlencode }}" class="qa-btn qa-status"><i class="fa-solid fa-rotate"></i> Update Status</a>
+                            <a href="{% url 'delete_student' student.id %}?next={{ back_url|urlencode }}" class="qa-btn qa-delete" onclick="confirmDelete(event, this.href)"><i class="fa-solid fa-trash" ></i> Delete Student</a>
                             
                         </div>
                     </div>

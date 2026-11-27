@@ -1,0 +1,141 @@
+{% extends 'leads/base.html' %}
+{% load static %}
+{% block content %}
+{% include 'partials/toast_messages.html' %}
+<div class="target-container">
+
+    <header class="target-header">
+        <div class="target-header-content">
+            <h1 class="target-page-title"> My Enrollment Target</h1>
+            <p class="target-page-subtitle">
+                Your enrollment target for the leads assigned to you
+            </p>
+        </div>
+    </header>
+
+
+    {% if current %}
+
+    <!-- ACHIEVED BANNER -->
+    {% if current.is_achieved %}
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:12px 16px;background:#dcfce7;border:1px solid #86efac;border-radius:10px;color:#166534;font-size:13px;font-weight:600;">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>
+            Target achieved!
+            {% if current.extra_enrolled %}You enrolled {{ current.extra_enrolled }} more than required &mdash; great performance.{% endif %}
+        </span>
+    </div>
+    {% endif %}
+
+
+    <!-- SUMMARY CARDS -->
+    <section class="target-summary">
+
+        <div class="summary-card card-total">
+            <div class="summary-icon"><i class="fa-solid fa-address-card"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Assigned Leads </div>
+                <div class="summary-count"> {{ current.assigned_total }} </div>
+            </div>
+        </div>
+
+        <div class="summary-card card-completed">
+            <div class="summary-icon"><i class="fa-solid fa-user-graduate"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Enrolled </div>
+                <div class="summary-count"> {{ current.enrolled_total }} </div>
+            </div>
+        </div>
+
+        <div class="summary-card card-active">
+            <div class="summary-icon"><i class="fa-solid fa-flag-checkered"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Still Needed </div>
+                <div class="summary-count"> {{ current.remaining_count }} </div>
+            </div>
+        </div>
+
+        <div class="summary-card card-expired">
+            <div class="summary-icon"><i class="fa-regular fa-calendar"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Days Left </div>
+                <div class="summary-count"> {{ current.days_left }} </div>
+            </div>
+        </div>
+
+    </section>
+
+    {% endif %}
+
+
+    <!-- TARGET TABLE -->
+    <main class="target-table-card">
+
+        <div class="table-top">
+            <div>
+                <h2> Enrollment Targets </h2>
+                {% if current %}
+                    {% with total=history|length|add:1 %}
+                    <span class="table-count"> {{ total }} Target{{ total|pluralize }} </span>
+                    {% endwith %}
+                {% else %}
+                    <span class="table-count"> {{ history|length }} Target{{ history|length|pluralize }} </span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if current or history %}
+
+        {% if not current %}
+        <p style="margin:0;padding:12px 20px;font-size:12px;color:#6b7280;">
+            <i class="fa-solid fa-circle-info"></i>
+            No enrollment target is running for you right now.
+        </p>
+        {% endif %}
+
+        <div class="table-wrapper">
+            <table class="target-table">
+                <thead>
+                    <tr>
+                        <th> PERIOD </th>
+                        <th> ASSIGNED LEADS </th>
+                        <th> ENROLLED </th>
+                        <th> REQUIRED </th>
+                        <th> PROGRESS </th>
+                        <th> STATUS </th>
+                        <th> ASSIGNED BY </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% if current %}
+                        {% include 'partials/my_target_row.html' with target=current is_current=True %}
+                    {% endif %}
+
+                    {% for target in history %}
+                        {% include 'partials/my_target_row.html' %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if current %}
+        <p style="margin:0;padding:14px 20px;font-size:12px;color:#6b7280;">
+            <i class="fa-solid fa-circle-info"></i>
+            Your progress updates automatically as the leads assigned to you get enrolled.
+        </p>
+        {% endif %}
+
+        {% else %}
+
+        <div class="target-empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <p> No enrollment target is running for you right now. </p>
+        </div>
+
+        {% endif %}
+
+    </main>
+
+</div>
+{% endblock %}

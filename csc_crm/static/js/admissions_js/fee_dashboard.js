@@ -40,9 +40,19 @@ document.addEventListener("DOMContentLoaded", function () {
         const raw = amountInput.value.trim();
         const value = parseFloat(raw);
 
-        if (raw === "" || isNaN(value) || value <= 0) {
+        if (raw === "" && !amountInput.validity.badInput) {
+
+            showError(amountInput, amountError, "Amount is required");
+            return false;
+
+        } else if (isNaN(value) || value <= 0) {
 
             showError(amountInput, amountError, "Amount must be greater than 0");
+            return false;
+
+        } else if (!Number.isInteger(value)) {
+
+            showError(amountInput, amountError, "Enter a whole number amount");
             return false;
 
         } else {
@@ -95,7 +105,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         paymentModeError = document.createElement("small");
         paymentModeError.id = "paymentMode-error";
-        paymentModeError.className = "error";
+        paymentModeError.className = "field-error";
         paymentMode.insertAdjacentElement("afterend", paymentModeError);
 
     }
@@ -122,6 +132,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (!paymentMode || !referenceInput) return;
 
+        // the * is shown only while Reference ID is required
+        const referenceStar = document.getElementById("referenceStar");
+        if (referenceStar) {
+            referenceStar.hidden = !(paymentMode.value === "UPI" || paymentMode.value === "CARD");
+        }
+
         if (paymentMode.value === "UPI" || paymentMode.value === "CARD") {
 
             referenceInput.required = true;
@@ -131,7 +147,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             referenceInput.required = false;
             referenceInput.value = "";
-            referenceInput.placeholder = "Not Required for Cash";
+            referenceInput.placeholder = paymentMode.value === "CASH"
+                ? "Not Required for Cash"
+                : "Reference ID";
             clearError(referenceInput, referenceError);
 
         }
@@ -148,6 +166,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         });
 
+        paymentMode.addEventListener("blur", validatePaymentMode);
+
     }
 
 
@@ -162,7 +182,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         referenceError = document.createElement("small");
         referenceError.id = "reference-error";
-        referenceError.className = "error";
+        referenceError.className = "field-error";
         referenceInput.insertAdjacentElement("afterend", referenceError);
 
     }
@@ -223,7 +243,7 @@ let studentError = document.getElementById("student-error");
 if (studentCombo && !studentError) {
     studentError = document.createElement("small");
     studentError.id = "student-error";
-    studentError.className = "error";
+    studentError.className = "field-error";
     studentCombo.insertAdjacentElement("afterend", studentError);
 }
 
@@ -332,7 +352,15 @@ if (studentSearch && studentBox) {
 
     });
 
+    // left the field without picking a student
+    studentSearch.addEventListener("blur", function () {
+        validateStudent();
+    });
+
     studentSearch.addEventListener("keydown", function (e) {
+
+        if (e.key === "Tab") hideStudentBox();
+
 
         if (e.key === "Escape") hideStudentBox();
 
@@ -377,6 +405,26 @@ if (studentSearch && studentBox) {
         remarksInput.addEventListener("input", function () {
 
             this.value = this.value.replace(/[^A-Za-z ]/g, "");
+
+        });
+
+    }
+
+
+    // "Clear Form" -> remove every error and reset the Reference ID state
+    if (paymentForm) {
+
+        paymentForm.addEventListener("reset", function () {
+
+            // wait until the browser has reset the field values
+            setTimeout(function () {
+
+                clearError(amountInput, amountError);
+                clearError(paymentMode, paymentModeError);
+                clearError(referenceInput, referenceError);
+                toggleReference();
+
+            }, 0);
 
         });
 
@@ -545,6 +593,9 @@ document.addEventListener("DOMContentLoaded", function () {
             const newWrapper = doc.getElementById("statusTableWrapper");
             wrapper.innerHTML = newWrapper.innerHTML;
 
+            // new rows -> pagination starts again from page 1
+            document.dispatchEvent(new Event("status-table-updated"));
+
             // Header (Clear button) replace
             const newHeader = doc.getElementById("statusSectionHeader");
             const oldHeader = document.getElementById("statusSectionHeader");
@@ -667,4 +718,106 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
     }
+});
+
+/* ==========================================
+        STUDENT FEE STATUS PAGINATION
+========================================== */
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const PER_PAGE = 10;
+
+    const wrapper = document.getElementById("statusTableWrapper");
+    const pager = document.getElementById("statusPagination");
+    if (!wrapper || !pager) return;
+
+    let currentPage = 1;
+
+    // student rows only (the "No Student Records Found" row is left alone)
+    function getRows() {
+        return Array.from(wrapper.querySelectorAll(".status-table tbody tr"))
+            .filter(row => row.querySelector(".student-info"));
+    }
+
+    // 1 ... 4 5 6 ... 12
+    function pageList(total) {
+        const pages = [];
+        for (let p = 1; p <= total; p++) {
+            if (p === 1 || p === total || Math.abs(p - currentPage) <= 1) {
+                pages.push(p);
+            } else if (pages[pages.length - 1] !== "...") {
+                pages.push("...");
+            }
+        }
+        return pages;
+    }
+
+    function makeButton(label, page, disabled, active) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.dataset.page = page;
+        button.disabled = disabled;
+        if (active) button.classList.add("active");
+        return button;
+    }
+
+    function render() {
+
+        const rows = getRows();
+        const totalPages = Math.max(Math.ceil(rows.length / PER_PAGE), 1);
+        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+
+        const start = (currentPage - 1) * PER_PAGE;
+
+        rows.forEach((row, index) => {
+            row.style.display =
+                index >= start && index < start + PER_PAGE ? "" : "none";
+        });
+
+        pager.innerHTML = "";
+        pager.hidden = rows.length <= PER_PAGE;
+        if (pager.hidden) return;
+
+        const info = document.createElement("span");
+        info.className = "page-info";
+        info.textContent = "Showing " + (start + 1) + "\u2013" +
+            Math.min(start + PER_PAGE, rows.length) + " of " + rows.length + " records";
+
+        const buttons = document.createElement("div");
+        buttons.className = "page-buttons";
+        buttons.appendChild(makeButton("Prev", currentPage - 1, currentPage === 1));
+
+        pageList(totalPages).forEach(p => {
+            if (p === "...") {
+                const gap = document.createElement("span");
+                gap.className = "page-gap";
+                gap.textContent = "...";
+                buttons.appendChild(gap);
+            } else {
+                buttons.appendChild(makeButton(p, p, false, p === currentPage));
+            }
+        });
+
+        buttons.appendChild(makeButton("Next", currentPage + 1, currentPage === totalPages));
+
+        pager.append(info, buttons);
+    }
+
+    pager.addEventListener("click", function (e) {
+        const button = e.target.closest("button");
+        if (!button || button.disabled) return;
+        currentPage = Number(button.dataset.page);
+        render();
+    });
+
+    // batch filter replaced the table
+    document.addEventListener("status-table-updated", function () {
+        currentPage = 1;
+        render();
+    });
+
+    render();
+
 });

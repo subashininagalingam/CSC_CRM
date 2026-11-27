@@ -1416,6 +1416,20 @@
 
     pointer-events: none;
 }
+
+.summary-icon i { font-size: 17px; }
+.card-due .summary-icon i       { color: var(--tgt-blue, #2563eb); }
+.card-overdue .summary-icon i   { color: #ef4444; }
+.card-week .summary-icon i      { color: #f59e0b; }
+.card-completed .summary-icon i { color: #16a34a; }
+
+.log-call-btn i,
+.action-menu a i,
+.action-menu button i,
+.already-completed i { margin-right: 6px; font-size: 12px; }
+
+.calendar-icon i { color: #6b7280; font-size: 13px; }
+
 @media screen and (max-width: 600px) {
 
     .pagination-wrapper {

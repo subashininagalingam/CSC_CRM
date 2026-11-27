@@ -34,9 +34,6 @@ Student Attendance - Batches
             </div>
             {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" %}
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                <button class="btn-new-batch" data-bs-toggle="modal" data-bs-target="#courseModal">
-                    <i class="fa-solid fa-book"></i> New Course
-                </button>
                 <button class="btn-new-batch" data-bs-toggle="modal" data-bs-target="#batchModal">
                     <i class="fa-solid fa-plus"></i> New Batch
                 </button>

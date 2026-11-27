@@ -11,7 +11,7 @@
 
 {% block content %}
 
-<div class="course-page" id="coursePage" data-create-url="{% url 'course_create' %}">
+<div class="course-page" id="coursePage" {% if can_manage %}data-create-url="{% url 'course_create' %}"{% endif %}>
 
     <div id="courseToastBox" class="cp-toast-box"></div>
 
@@ -26,15 +26,19 @@
     <div class="cp-header">
         <div>
             <h1 class="cp-title">Course Management</h1>
-            <p class="cp-subtitle">Create, edit and manage the courses offered</p>
+            <p class="cp-subtitle">
+                {% if can_manage %}Create, edit and manage the courses offered{% else %}View the courses offered{% endif %}
+            </p>
         </div>
 
+        {% if can_manage %}
         <button type="button" class="cp-btn cp-btn-dark" id="btnAddCourse">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 5v14M5 12h14"/>
             </svg>
             New Course
         </button>
+        {% endif %}
     </div>
 
     <!-- TABLE CARD -->
@@ -77,8 +81,10 @@
                         data-fee="{{ row.course.course_fee }}"
                         data-batches="{{ row.batches }}"
                         data-students="{{ row.students }}"
+                        {% if can_manage %}
                         data-update-url="{% url 'course_update' row.course.id %}"
-                        data-delete-url="{% url 'course_delete' row.course.id %}">
+                        data-delete-url="{% url 'course_delete' row.course.id %}"
+                        {% endif %}>
                         <td>{{ forloop.counter }}</td>
                         <td class="cp-name">{{ row.course.course_name }}</td>
                         <td>{{ row.course.duration }} month{{ row.course.duration|pluralize }}</td>
@@ -100,6 +106,7 @@
                                         <circle cx="12" cy="12" r="3"/>
                                     </svg>
                                 </a>
+                                {% if can_manage %}
                                 <button type="button" class="cp-icon-btn js-edit" title="Edit course">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M12 20h9"/>
@@ -114,12 +121,15 @@
                                         <path d="M10 11v6M14 11v6"/>
                                     </svg>
                                 </button>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr class="cp-empty-row">
-                        <td colspan="8">No courses yet. Click "New Course" to add one.</td>
+                        <td colspan="8">
+                            {% if can_manage %}No courses yet. Click "New Course" to add one.{% else %}No courses available.{% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -129,6 +139,7 @@
         <div class="cp-no-match" id="courseNoMatch" hidden>No courses match your search.</div>
     </div>
 
+    {% if can_manage %}
     <!-- ============ ADD / EDIT MODAL ============ -->
     <div class="cp-overlay" id="courseModal" aria-hidden="true">
         <div class="cp-modal" role="dialog" aria-modal="true">
@@ -201,6 +212,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
 </div>
 

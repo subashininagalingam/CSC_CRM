@@ -166,7 +166,7 @@
 
                 <td class="student-cell">
                     <span class="avatar-circle">{% if student.photo %}<img src="{{ student.photo.url }}" alt="{{ student.first_name }}">{% else %}{{ student.first_name|first|upper }}{% endif %}</span>
-                    <a href="{% url 'view_student' student.id %}" class="student-link">{{ student.first_name }} {{ student.last_name }}</a>
+                    <a href="{% url 'view_student' student.id %}?next={{ request.get_full_path|urlencode }}" class="student-link">{{ student.first_name }} {{ student.last_name }}</a>
                 </td>
 
                 <td>STU{{ student.id }}</td>
@@ -196,7 +196,7 @@
                 </td>
 
                 <td class="profile-cell">
-    <a href="{% url 'view_student' student.id %}"><button>View</button></a>
+    <a href="{% url 'view_student' student.id %}?next={{ request.get_full_path|urlencode }}"><button>View</button></a>
 
     {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" %}
     <div class="kebab-wrapper">
@@ -205,11 +205,11 @@
         </button>
 
         <div class="kebab-menu">
-            <a href="{% url 'edit_student' student.id %}" class="kebab-item">
+            <a href="{% url 'edit_student' student.id %}?next={{ request.get_full_path|urlencode }}" class="kebab-item">
                 <i class="fa-solid fa-pen"></i> Edit
             </a>
             <a href="javascript:void(0)" class="kebab-item delete-item"
-               data-delete-url="{% url 'delete_student' student.id %}"
+               data-delete-url="{% url 'delete_student' student.id %}?next={{ request.get_full_path|urlencode }}"
                onclick="confirmDelete(this)">
                 <i class="fa-solid fa-trash"></i> Delete
             </a>

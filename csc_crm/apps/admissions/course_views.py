@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 from csc_crm.apps.student_attendance.models import Batch
 
 from .models import Admission, Course, Student
-from .views import is_admin_manager
+from .views import is_admin_manager, is_hr
 
 
 class CourseForm(forms.ModelForm):
@@ -48,6 +48,11 @@ class CourseForm(forms.ModelForm):
         return fee
 
 
+def _can_view(request):
+    """Admin / Manager = full access, HR = view only."""
+    return is_admin_manager(request) or is_hr(request)
+
+
 def _forbidden():
     return JsonResponse({
         'success': False,
@@ -61,7 +66,7 @@ def _form_errors(form):
 
 @login_required(login_url='staff_login')
 def course_list(request):
-    if not is_admin_manager(request):
+    if not _can_view(request):
         messages.error(request, "You do not have permission to access courses.")
         return redirect('staff_dashboard')
 
@@ -87,12 +92,14 @@ def course_list(request):
     return render(request, 'admissions/course_list.html', {
         'rows': rows,
         'total_courses': len(rows),
+        # False for HR (view-only): template hides New / Edit / Delete
+        'can_manage': is_admin_manager(request),
     })
 
 
 @login_required(login_url='staff_login')
 def course_overview(request, pk):
-    if not is_admin_manager(request):
+    if not _can_view(request):
         messages.error(request, "You do not have permission to access courses.")
         return redirect('staff_dashboard')
 
@@ -176,6 +183,7 @@ def course_overview(request, pk):
         'batches': batches,
         'student_rows': student_rows,
         'stats': stats,
+        'can_manage': is_admin_manager(request),
     })
 
 

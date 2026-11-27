@@ -411,13 +411,82 @@
     font-size: 11px;
 }
 
+/* ------ Action Cell (edit / delete / locked) ------ */
+
+.action-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+/* the delete button sits inside a <form> - remove its default spacing */
+.action-cell form {
+    margin: 0;
+    padding: 0;
+    display: inline-flex;
+}
+
+.btn-icon-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--tgt-border);
+    background: var(--tgt-white);
+    color: var(--tgt-text-muted);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s ease, color 0.2s ease,
+                border-color 0.2s ease, transform 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.btn-icon-action i {
+    pointer-events: none;
+}
+
+.btn-icon-action:hover {
+    transform: translateY(-2px);
+}
+
+.btn-icon-action:active {
+    transform: translateY(0);
+}
+
+.btn-icon-action:focus-visible {
+    outline: 2px solid var(--tgt-primary);
+    outline-offset: 2px;
+}
+
+/* edit = blue */
+.btn-icon-edit:hover {
+    background: rgba(37, 99, 235, 0.1);
+    border-color: rgba(37, 99, 235, 0.35);
+    color: var(--tgt-blue);
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.15);
+}
+
+/* delete = red */
+.btn-icon-delete:hover {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: var(--tgt-red);
+    box-shadow: 0 4px 10px rgba(239, 68, 68, 0.15);
+}
+
 .action-locked {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     background: var(--tgt-bg);
     color: var(--tgt-text-muted);
     font-size: 12px;
@@ -569,6 +638,62 @@
 }
 
 .btn-submit-target:hover {
+    background: var(--tgt-primary-light);
+}
+
+
+/* Table: keep every cell on one line */
+.target-table {
+    min-width: 1100px;          /* columns ku podhumana width; table scroll aagum */
+}
+
+.target-table tbody td,
+.target-table thead th {
+    white-space: nowrap;        /* wrap aagaadhu */
+}
+
+/* Member name / role oru line la */
+.member-info > div {
+    white-space: nowrap;
+}
+
+.member-name,
+.member-role {
+    display: block;
+    white-space: nowrap;
+}
+
+/* Period - date range oru line la */
+.cell-metric {
+    white-space: nowrap;
+}
+
+/* ------ Table horizontal scrollbar ------ */
+
+.table-wrapper {
+    scrollbar-width: thin;                                   /* Firefox */
+    scrollbar-color: var(--tgt-primary) var(--tgt-bg);       /* thumb track */
+}
+
+/* Chrome / Edge / Safari */
+.table-wrapper::-webkit-scrollbar {
+    height: 8px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+    background: var(--tgt-bg);
+    border-radius: 999px;
+    margin: 0 16px;              /* track-ku rendu pakkamum gap */
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+    background: var(--tgt-primary);
+    border-radius: 999px;
+    border: 2px solid var(--tgt-bg);   /* thumb konjam slim ah theriyum */
+    transition: background 0.2s ease;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover {
     background: var(--tgt-primary-light);
 }
 

@@ -270,9 +270,13 @@ class SalesLeadOverviewAccessTests(TestCase):
 
     def test_lead_opens_sales_team_overview(self):
         login(self.client, self.lead)
-        for person in (self.lead, self.other_lead, self.sales_exec):
+        # own overview + team members: allowed
+        for person in (self.lead, self.sales_exec):
             url = reverse('overview', args=[person.id])
             self.assertEqual(self.client.get(url).status_code, 200, person.id)
+        # another Sales Exec Lead is NOT a team member: blocked
+        url = reverse('overview', args=[self.other_lead.id])
+        self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_lead_cannot_open_other_department_overview(self):
         login(self.client, self.lead)
@@ -286,10 +290,13 @@ class SalesLeadOverviewAccessTests(TestCase):
 
     def test_lead_opens_sales_team_attendance(self):
         login(self.client, self.lead)
-        for person in (self.lead, self.other_lead, self.sales_exec):
+        for person in (self.lead, self.sales_exec):
             for name in ('attendance', 'export_attendance'):
                 url = reverse(name, args=[person.id])
                 self.assertEqual(self.client.get(url).status_code, 200, (name, person.id))
+        for name in ('attendance', 'export_attendance'):
+            url = reverse(name, args=[self.other_lead.id])
+            self.assertEqual(self.client.get(url).status_code, 403, name)
 
     def test_lead_cannot_open_other_department_attendance(self):
         login(self.client, self.lead)
@@ -336,3 +343,225 @@ class HrOverviewAccessTests(TestCase):
         login(self.client, self.hr)
         url = reverse('staff_export', args=[self.sales_exec.id])
         self.assertEqual(self.client.get(url).status_code, 403)
+
+
+# ----------------------------------------------------------------------------
+# Team leads see their own team only + targets are counted in LEADS (no money)
+# ----------------------------------------------------------------------------
+@PLAIN_STATIC
+class SalesLeadTeamScopeTests(TestCase):
+
+    def setUp(self):
+        self.lead = make_staff('Sales Exec Lead', 'Sales')
+        self.other_lead = make_staff('Sales Exec Lead', 'Sales')
+        self.sales_exec = make_staff('Sales Exec', 'Sales')
+        self.marketer = make_staff('Digital Marketing', 'Marketing')
+        self.team_lead_obj = make_lead(self.sales_exec)
+        self.other_lead_obj = make_lead(self.marketer)
+
+    def test_dashboard_shows_only_team_leads(self):
+        login(self.client, self.lead)
+        response = self.client.get(reverse('staff_dashboard'))
+        ids = [l.id for l in response.context['recent_leads']]
+        self.assertIn(self.team_lead_obj.id, ids)
+        self.assertNotIn(self.other_lead_obj.id, ids)
+        self.assertEqual(response.context['total_leads'], 1)
+
+    def test_lead_overview_shows_team_leads(self):
+        login(self.client, self.lead)
+        response = self.client.get(reverse('overview', args=[self.lead.id]))
+        ids = [l.id for l in response.context['recent_leads']]
+        self.assertIn(self.team_lead_obj.id, ids)
+        self.assertNotIn(self.other_lead_obj.id, ids)
+        self.assertContains(response, 'Recent Leads')
+
+    def test_staff_list_has_team_members_only(self):
+        login(self.client, self.lead)
+        response = self.client.get(reverse('staff_management'))
+        listed = [st.id for st in response.context['staff_list']]
+        self.assertEqual(listed, [self.sales_exec.id])      # nobody else
+        self.assertNotIn(self.lead.id, listed)              # not themselves
+        self.assertNotIn(self.other_lead.id, listed)        # not another lead
+        self.assertNotIn(self.marketer.id, listed)          # not another department
+
+
+@PLAIN_STATIC
+class LeadCountTargetTests(TestCase):
+    """Sales targets are a NUMBER OF LEADS: 4 of 8 converted leads = 50%."""
+
+    def setUp(self):
+        self.admin = make_staff('Admin')
+        self.seller = make_staff('Sales Exec', 'Sales')
+        self.seller.monthly_target = 8
+        self.seller.save()
+        self.course = make_course('Python', fee=10000)
+        self.batch = make_batch(self.course, 'B-t', date(2024, 1, 1), date(2030, 1, 1))
+
+    def _convert(self, n, day=3):
+        today = timezone.localdate()
+        for _ in range(n):
+            stu = make_student()
+            make_lead(self.seller, phone=stu.phone_no, status='enrolled')
+            enroll(stu, self.course, self.batch, start_date=today.replace(day=day))
+
+    def test_four_of_eight_leads_is_fifty_percent(self):
+        self._convert(4)
+        login(self.client, self.admin)
+        response = self.client.get(reverse('overview', args=[self.seller.id]))
+        self.assertEqual(response.context['performance_target'], 8)
+        self.assertEqual(response.context['completed_amount'], 4)
+        self.assertEqual(response.context['progress_percentage'], 50)
+        self.assertEqual(response.context['week_data_this'][0], 4)
+
+    def test_no_money_on_the_overview(self):
+        self._convert(2)
+        login(self.client, self.admin)
+        response = self.client.get(reverse('overview', args=[self.seller.id]))
+        html = response.content.decode()
+        self.assertNotIn('\u20b9', html)            # no rupee sign
+        self.assertIn('data-unit="leads"', html)
+        self.assertContains(response, '2 leads')
+
+    def test_progress_is_capped_at_100(self):
+        self._convert(9)
+        login(self.client, self.admin)
+        response = self.client.get(reverse('overview', args=[self.seller.id]))
+        self.assertEqual(response.context['progress_percentage'], 100)
+
+    def test_sales_exec_lead_bar_counts_team_leads(self):
+        lead = make_staff('Sales Exec Lead', 'Sales')
+        lead.monthly_target = 8
+        lead.save()
+        self._convert(4)                               # team member's converted leads
+        login(self.client, lead)
+        response = self.client.get(reverse('overview', args=[lead.id]))
+        self.assertEqual(response.context['completed_amount'], 4)
+        self.assertEqual(response.context['progress_percentage'], 50)
+
+    def test_one_lead_is_counted_once(self):
+        stu = make_student()
+        make_lead(self.seller, phone=stu.phone_no, status='enrolled')
+        today = timezone.localdate()
+        second = make_course('Java', fee=5000)
+        second_batch = make_batch(second, 'B-j', date(2024, 1, 1), date(2030, 1, 1))
+        enroll(stu, self.course, self.batch, start_date=today.replace(day=2))
+        enroll(stu, second, second_batch, start_date=today.replace(day=20))
+        from csc_crm.apps.staff.views import get_weekly_performance
+        counts = get_weekly_performance(self.seller, today.year, today.month)
+        self.assertEqual(sum(counts.values()), 1)
+
+
+# ----------------------------------------------------------------------------
+# Edit Staff: current password is shown masked behind the eye icon
+# ----------------------------------------------------------------------------
+@PLAIN_STATIC
+class CurrentPasswordViewTests(TestCase):
+
+    def setUp(self):
+        from csc_crm.apps.staff.password_vault import encrypt_password
+        self.admin = make_staff('Admin')
+        self.staff = make_staff('Sales Exec', 'Sales')
+        self.staff.first_name = 'Hari'
+        self.staff.last_name = 'Krishnan'          # names must be letters only
+        self.staff.emergency_contact_phone = '9876543210'
+        self.staff.monthly_target = 8
+        self.staff.password_copy = encrypt_password('Welcome@123')
+        self.staff.save()
+        login(self.client, self.admin)
+
+    def test_password_is_encrypted_not_plain_text(self):
+        from csc_crm.apps.staff.password_vault import decrypt_password, encrypt_password
+        token = encrypt_password('Welcome@123')
+        self.assertNotIn('Welcome', token)
+        self.assertEqual(decrypt_password(token), 'Welcome@123')
+        self.assertEqual(decrypt_password(''), '')
+        self.assertEqual(decrypt_password('not-a-valid-token'), '')
+
+    def test_edit_page_shows_current_password_masked(self):
+        response = self.client.get(reverse('edit_staff', args=[self.staff.id]))
+        html = response.content.decode()
+        self.assertEqual(response.context['current_password'], 'Welcome@123')
+        start = html.index('id="currentPasswordView"')
+        field = html[html.rindex('<input', 0, start): html.index('>', start)]
+        self.assertIn('type="password"', field)           # hidden (dots) by default
+        self.assertIn('value="Welcome@123"', field)
+        self.assertIn('readonly', field)
+        self.assertNotIn('name=', field)                  # never submitted with the form
+        self.assertIn('pw-eye', html)                     # eye icon is there
+
+    def test_staff_without_saved_copy_shows_empty_field(self):
+        self.staff.password_copy = ''
+        self.staff.save()
+        response = self.client.get(reverse('edit_staff', args=[self.staff.id]))
+        self.assertEqual(response.context['current_password'], '')
+
+    def test_only_admin_or_manager_can_open_edit_page(self):
+        other = make_staff('Sales Exec', 'Sales')
+        login(self.client, other)
+        response = self.client.get(reverse('edit_staff', args=[self.staff.id]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_saving_a_new_password_updates_the_viewable_copy(self):
+        from csc_crm.apps.staff.password_vault import decrypt_password
+        response = self.client.get(reverse('edit_staff', args=[self.staff.id]))
+        data = {k: ('' if v is None else v) for k, v in response.context['form'].initial.items()}
+        data.update({'password': 'NewPass@456', 'confirm_password': 'NewPass@456'})
+        post = self.client.post(reverse('edit_staff', args=[self.staff.id]), data)
+        self.assertEqual(post.status_code, 302, getattr(post, 'context', None) and post.context['form'].errors)
+        self.staff.refresh_from_db()
+        self.assertEqual(decrypt_password(self.staff.password_copy), 'NewPass@456')
+        self.assertTrue(self.staff.user.check_password('NewPass@456'))
+
+    def test_blank_password_keeps_the_old_one(self):
+        from csc_crm.apps.staff.password_vault import decrypt_password
+        response = self.client.get(reverse('edit_staff', args=[self.staff.id]))
+        data = {k: ('' if v is None else v) for k, v in response.context['form'].initial.items()}
+        data.update({'password': '', 'confirm_password': ''})
+        post = self.client.post(reverse('edit_staff', args=[self.staff.id]), data)
+        self.assertEqual(post.status_code, 302, getattr(post, 'context', None) and post.context['form'].errors)
+        self.staff.refresh_from_db()
+        self.assertEqual(decrypt_password(self.staff.password_copy), 'Welcome@123')
+        self.assertTrue(self.staff.user.check_password('pass12345'))
+
+
+@PLAIN_STATIC
+class NewStaffPasswordViewTests(TestCase):
+    """A staff member added through Add Staff has a viewable current password."""
+
+    def test_new_staff_password_is_viewable_on_edit_page(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from csc_crm.apps.staff.models import Staff
+        admin = make_staff('Admin')
+        template = make_staff('Sales Exec', 'Sales')
+        login(self.client, admin)
+
+        data = {
+            'employee_id': 'EMP9001', 'first_name': 'Meena', 'last_name': 'Devi',
+            'email': 'meena.devi@example.com', 'phone': '9123456780',
+            'role': template.role_id, 'department': template.department_id,
+            'monthly_target': '8', 'performance_rating': '3', 'status': 'active',
+            'date_of_joining': '2024-02-01', 'date_of_birth': '2000-05-05',
+            'gender': 'female', 'blood_group': 'B+', 'address': 'Madurai',
+            'emergency_contact_name': 'Raja', 'emergency_contact_phone': '9876543210',
+            'password': 'Welcome@123', 'confirm_password': 'Welcome@123',
+            'documents': SimpleUploadedFile('id.pdf', b'%PDF-1.4 test', content_type='application/pdf'),
+        }
+        from unittest import mock
+        # the document upload goes to Cloudinary (no internet in tests) - stub it
+        with mock.patch('csc_crm.apps.staff.views.StaffDocument.objects.create'):
+            response = self.client.post(reverse('add_staff'), data)
+        self.assertEqual(
+            response.status_code, 302,
+            response.context['form'].errors if response.context else response.content[:300],
+        )
+
+        new = Staff.objects.get(employee_id='EMP9001')
+        self.assertTrue(new.user.check_password('Welcome@123'))   # can log in
+        self.assertEqual(new.current_password, 'Welcome@123')     # and it is viewable
+
+        page = self.client.get(reverse('edit_staff', args=[new.id]))
+        html = page.content.decode()
+        start = html.index('id="currentPasswordView"')
+        field = html[html.rindex('<input', 0, start): html.index('>', start)]
+        self.assertIn('type="password"', field)                   # hidden by default
+        self.assertIn('value="Welcome@123"', field)               # shown with the eye icon

@@ -3,6 +3,12 @@
 
 {% block content %}
 
+{# Hide the browser's own "reveal password" icon so only our eye button shows #}
+<style>
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear { display: none; }
+</style>
+
 <div class="staff-mgmt-form-container">
 
     <!-- =============================== BREADCRUMB =============================== -->
@@ -332,19 +338,50 @@
                     </div>
 
 
-                    <!-- Password -->
+                    <!-- Current Password (read-only, hidden behind the eye icon) -->
 
-                    <!-- <div class="form-group">
+                    <div class="form-group">
+
+                        <label for="currentPasswordView" class="form-label">
+                            Current Password
+                        </label>
+
+                        <div class="input-wrapper">
+                            <input
+                                type="password"
+                                id="currentPasswordView"
+                                class="form-control"
+                                value="{{ staff.current_password }}"
+                                placeholder="Not available - set a new password"
+                                autocomplete="off"
+                                readonly
+                            >
+                            <button type="button" class="pw-eye" aria-label="Show password"
+                                style="position:absolute;right:40px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#8b8da3;z-index:5;"><i class="fa-regular fa-eye" style="position:static;transform:none;right:auto;top:auto;pointer-events:none;font-size:14px;"></i></button>
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+
+                        <small class="field-help" style="font-size: 11px;margin-top: 2px;">
+                            Click the eye icon to view.
+                        </small>
+
+                    </div>
+
+                    <!-- Password (Admin / Manager only - this page is role-restricted) -->
+
+                    <div class="form-group">
 
                         <label
                             for="{{ form.password.id_for_label }}"
                             class="form-label"
                         >
-                            Password
+                            New Password
                         </label>
 
                         <div class="input-wrapper">
                             {{ form.password }}
+                            <button type="button" class="pw-eye" aria-label="Show password"
+                                style="position:absolute;right:40px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#8b8da3;z-index:5;"><i class="fa-regular fa-eye" style="position:static;transform:none;right:auto;top:auto;pointer-events:none;font-size:14px;"></i></button>
                             <i class="fa-solid fa-lock"></i>
                         </div>
 
@@ -352,27 +389,31 @@
                             Leave blank to keep the current password.
                         </small>
 
-                        <span
-                            class="form-error"
-                            id="passwordError"
-                        ></span>
+                        {% if form.password.errors %}
+                            {% for err in form.password.errors %}
+                                <span class="form-error">{{ err }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="form-error" id="passwordError"></span>
+                        {% endif %}
 
                     </div>
- -->
 
                     <!-- Confirm Password -->
 
-                    <!-- <div class="form-group">
+                    <div class="form-group">
 
                         <label
                             for="{{ form.confirm_password.id_for_label }}"
                             class="form-label"
                         >
-                            Confirm Password
+                            Confirm New Password
                         </label>
 
                         <div class="input-wrapper">
                             {{ form.confirm_password }}
+                            <button type="button" class="pw-eye" aria-label="Show password"
+                                style="position:absolute;right:40px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#8b8da3;z-index:5;"><i class="fa-regular fa-eye" style="position:static;transform:none;right:auto;top:auto;pointer-events:none;font-size:14px;"></i></button>
                             <i class="fa-solid fa-lock"></i>
                         </div>
 
@@ -380,12 +421,13 @@
                             Required only when changing password.
                         </small>
 
-                        <span
-                            class="form-error"
-                            id="confirmPasswordError"
-                        ></span>
+                        {% if form.confirm_password.errors %}
+                            <span class="form-error">{{ form.confirm_password.errors.0 }}</span>
+                        {% else %}
+                            <span class="form-error" id="confirmPasswordError"></span>
+                        {% endif %}
 
-                    </div> -->
+                    </div>
 
                 </div>
 
@@ -740,34 +782,6 @@
 
 
                 <div class="form-row two-columns">
-
-                    <!-- MONTHLY TARGET -->
-
-                    <div
-                        class="form-group"
-                        id="monthlyTargetGroup"
-                    >
-
-                        <label
-                            for="{{ form.monthly_target.id_for_label }}"
-                            class="form-label"
-                        >
-                            Monthly Target (&#8377;)
-                            <span class="required">*</span>
-                        </label>
-
-                        <div class="input-wrapper">
-                            {{ form.monthly_target }}
-                        </div>
-
-                        <span
-                            class="form-error"
-                            id="monthlyTargetError"
-                        ></span>
-
-                    </div>
-
-
                     <!-- PERFORMANCE -->
 
                     <div class="form-group">

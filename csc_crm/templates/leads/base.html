@@ -121,6 +121,22 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
     </a>
     {% endif %}
 
+    <!-- Enrollment Target: Admin / Manager / HR see every target, Sales Lead sees the Sales Exec team -->
+    {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" or request.user.staff_profile.role.role_name == "HR" or request.user.staff_profile.role.role_name == "Sales Exec Lead" %}
+    <a href="{% url 'leads:sales_target' %}"
+       class="{% if request.resolver_match.url_name == 'sales_target' %}active{% endif %}">
+        Enrollment Target
+    </a>
+    {% endif %}
+
+    <!-- My Enrollment Target: Sales Lead + Sales Exec see only their own target -->
+    {% if request.user.staff_profile.role.role_name == "Sales Exec Lead" or request.user.staff_profile.role.role_name == "Sales Exec" %}
+    <a href="{% url 'leads:my_sales_target' %}"
+       class="{% if request.resolver_match.url_name == 'my_sales_target' %}active{% endif %}">
+        My Enrollment Target
+    </a>
+    {% endif %}
+
     {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" or request.user.staff_profile.role.role_name == "HR" or request.user.staff_profile.role.role_name == "Marketing Lead" %}
     <a href="{% url 'leads:lead_capture_target' %}"
        class="{% if request.resolver_match.url_name == 'lead_capture_target' or request.resolver_match.url_name == 'lead_capture_target_assign' %}active{% endif %}">

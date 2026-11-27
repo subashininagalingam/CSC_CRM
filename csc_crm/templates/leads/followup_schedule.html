@@ -8,9 +8,9 @@
     <header class="follow-header">
         <div class="follow-header-content">
 
-            <h1 class="follow-page-title"> Follow-Up Management</h1>
+            <h1 class="follow-page-title">Follow-Up Management</h1>
 
-            <p class="follow-page-subtitle"> Track and manage all lead follow-ups in one place </p>
+            <p class="follow-page-subtitle">Track and manage all lead follow-ups in one place</p>
 
         </div>
     </header>
@@ -22,15 +22,15 @@
         <!-- Due Today -->
         <div class="summary-card card-due">
 
-            <div class="summary-icon"> 📅 </div>
+            <div class="summary-icon"><i class="fa-solid fa-calendar-day"></i></div>
 
             <div class="summary-content">
 
-                <div class="summary-label"> Due Today</div>
+                <div class="summary-label">Due Today</div>
 
-                <div class="summary-count"> {{ due_today }}</div>
+                <div class="summary-count">{{ due_today }}</div>
 
-                <div class="summary-description">  Follow-ups due today</div>
+                <div class="summary-description">Follow-ups due today</div>
 
             </div>
 
@@ -40,17 +40,17 @@
         <!-- Overdue -->
         <div class="summary-card card-overdue">
 
-            <div class="summary-icon"> 🕐 </div>
+            <div class="summary-icon"><i class="fa-solid fa-clock"></i></div>
 
             <div class="summary-content">
 
-                <div class="summary-label"> Overdue</div>
+                <div class="summary-label">Overdue</div>
 
                 <div class="summary-count">
                     {{ overdue_count }}
                 </div>
 
-                <div class="summary-description"> Pending follow-ups</div>
+                <div class="summary-description">Pending follow-ups</div>
 
             </div>
 
@@ -60,11 +60,11 @@
         <!-- This Week -->
         <div class="summary-card card-week">
 
-            <div class="summary-icon">📆 </div>
+            <div class="summary-icon"><i class="fa-solid fa-calendar-week"></i></div>
 
             <div class="summary-content">
 
-                <div class="summary-label"> This Week </div>
+                <div class="summary-label">This Week</div>
 
                 <div class="summary-count">
                     {{ this_week }}
@@ -80,17 +80,17 @@
         <!-- Completed Today -->
         <div class="summary-card card-completed">
 
-            <div class="summary-icon">  ✓ </div>
+            <div class="summary-icon"><i class="fa-solid fa-circle-check"></i></div>
 
             <div class="summary-content">
 
-                <div class="summary-label">  Completed Today  </div>
+                <div class="summary-label">Completed Today</div>
 
                 <div class="summary-count">
                     {{ completed_today }}
                 </div>
 
-                <div class="summary-description">  Completed follow-ups </div>
+                <div class="summary-description">Completed follow-ups</div>
 
             </div>
 
@@ -105,17 +105,17 @@
         <!-- Filter Tabs -->
         <div class="filter-tabs">
 
-            <a href="?filter=all" class="filter-tab {% if current_filter == 'all' %}active{% endif %}"> All</a>
+            <a href="?filter=all" class="filter-tab {% if current_filter == 'all' %}active{% endif %}">All</a>
 
-            <a href="?filter=overdue" class="filter-tab {% if current_filter == 'overdue' %}active{% endif %}"> Overdue</a>
+            <a href="?filter=overdue" class="filter-tab {% if current_filter == 'overdue' %}active{% endif %}">Overdue</a>
 
-            <a href="?filter=today"  class="filter-tab {% if current_filter == 'today' %}active{% endif %}">  Today </a>
+            <a href="?filter=today" class="filter-tab {% if current_filter == 'today' %}active{% endif %}">Today</a>
 
-            <a href="?filter=week"class="filter-tab {% if current_filter == 'week' %}active{% endif %}"> This Week </a>
+            <a href="?filter=week" class="filter-tab {% if current_filter == 'week' %}active{% endif %}">This Week</a>
 
-            <a href="?filter=upcoming" class="filter-tab {% if current_filter == 'upcoming' %}active{% endif %}"> Upcoming</a>
+            <a href="?filter=upcoming" class="filter-tab {% if current_filter == 'upcoming' %}active{% endif %}">Upcoming</a>
 
-            <a href="?filter=completed" class="filter-tab {% if current_filter == 'completed' %}active{% endif %}">  Completed  </a>
+            <a href="?filter=completed" class="filter-tab {% if current_filter == 'completed' %}active{% endif %}">Completed</a>
 
         </div>
 
@@ -125,10 +125,10 @@
 
             <input type="hidden" name="filter" value="{{ current_filter }}">
 
-            <input type="text" name="search" value="{{ search_query }}" placeholder="Search lead, course, staff..." >
+            <input type="text" name="search" value="{{ search_query }}" placeholder="Search lead, course, staff...">
 
-            <button type="submit">
-                🔍
+            <button type="submit" aria-label="Search">
+                <i class="fa-solid fa-magnifying-glass"></i>
             </button>
 
         </form>
@@ -137,7 +137,7 @@
         <!-- Filter Button -->
         <button type="button" class="filter-button" onclick="toggleFilterMenu()">
 
-            ⚱ Filters
+            <i class="fa-solid fa-filter"></i> Filters
 
         </button>
 
@@ -145,19 +145,19 @@
         <!-- Filter Dropdown -->
         <div class="filter-menu" id="filterMenu">
 
-            <div class="filter-menu-title"> Filter Follow-Ups </div>
+            <div class="filter-menu-title">Filter Follow-Ups</div>
 
-            <a href="?filter=all"> All Follow-Up </a>
+            <a href="?filter=all">All Follow-Up</a>
 
-            <a href="?filter=overdue"> Overdue </a>
+            <a href="?filter=overdue">Overdue</a>
 
-            <a href="?filter=today">   Due Today </a>
+            <a href="?filter=today">Due Today</a>
 
-            <a href="?filter=week">  This Week  </a>
+            <a href="?filter=week">This Week</a>
 
-            <a href="?filter=upcoming"> Upcoming </a>
+            <a href="?filter=upcoming">Upcoming</a>
 
-            <a href="?filter=completed"> Completed  </a>
+            <a href="?filter=completed">Completed</a>
 
         </div>
 
@@ -211,13 +211,13 @@
 
                     <tr>
 
-                        <th> LEAD & COURSE </th>
-                        <th> STAGE </th>
-                        <th> SCHEDULED FOR </th>
-                        <th>  ASSIGNED TO</th>
-                        <th>  NOTES</th>
-                        <th> STATUS </th>
-                        <th> ACTION </th>
+                        <th>LEAD & COURSE</th>
+                        <th>STAGE</th>
+                        <th>SCHEDULED FOR</th>
+                        <th>ASSIGNED TO</th>
+                        <th>NOTES</th>
+                        <th>STATUS</th>
+                        <th>ACTION</th>
 
                     </tr>
 
@@ -231,7 +231,6 @@
                     <tr>
 
                         <!-- LEAD + COURSE -->
-                            
                         <td>
 
                             <div class="lead-course-info">
@@ -269,7 +268,6 @@
 
 
                         <!-- STAGE -->
-                            
                         <td>
 
                             <span class="status-badge
@@ -287,12 +285,12 @@
 
                             <div class="scheduled-date">
 
-                                <span class="calendar-icon"> 📅</span>
+                                <span class="calendar-icon"><i class="fa-regular fa-calendar"></i></span>
 
                                 <div>
 
                                     <div class="
-                                        {% if lead.followup_completed %}
+                                        {% if lead.followup_done %}
                                             completed-date
                                         {% elif lead.next_followup_date < today %}
                                             overdue-date
@@ -305,17 +303,17 @@
 
                                     </div>
 
-                                    {% if lead.followup_completed %}
+                                    {% if lead.followup_done %}
 
-                                        <small> Completed </small>
+                                        <small>Completed</small>
 
                                     {% elif lead.next_followup_date < today %}
 
-                                        <small> Overdue  </small>
+                                        <small>Overdue</small>
 
                                     {% elif lead.next_followup_date == today %}
 
-                                        <small>  Today  </small>
+                                        <small>Today</small>
 
                                     {% endif %}
 
@@ -327,8 +325,6 @@
 
 
                         <!--  ASSIGNED STAFF-->
-                            
-                         
                         <td>
 
                             {% if lead.assigned_to %}
@@ -369,7 +365,6 @@
 
 
                         <!-- NOTES-->
-                         
                         <td>
 
                             <div class="notes-wrapper">
@@ -383,7 +378,7 @@
                                 {% if lead.initial_notes %}
 
                                     <span class="notes-count">
-                                        💬 1
+                                        <i class="fa-regular fa-comment"></i> 1
                                     </span>
 
                                 {% endif %}
@@ -396,7 +391,7 @@
                         <!--  STATUS -->
                         <td>
 
-                            {% if lead.followup_completed %}
+                            {% if lead.followup_done %}
 
                                 <span class="follow-status completed">
                                     Completed
@@ -425,25 +420,23 @@
                         </td>
 
 
-                        <!-- 
-                             ACTION
-                         -->
+                        <!-- ACTION -->
                         <td>
 
                             <div class="action-buttons">
 
                                 <!-- Log Call -->
-                                 {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" or request.user.staff_profile.role.role_name == "Sales Exec Lead" or request.user.staff_profile.role.role_name == "Sales Exec" %}
-                                <a href="{% url 'leads:call_logs' %}" class="log-call-btn">  📞 Log Call </a>
+                                {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" or request.user.staff_profile.role.role_name == "Sales Exec Lead" or request.user.staff_profile.role.role_name == "Sales Exec" %}
+                                <a href="{% url 'leads:call_logs' %}" class="log-call-btn"><i class="fa-solid fa-phone"></i> Log Call</a>
                                 {% endif %}
 
 
                                 <!-- Three Dot -->
                                 <div class="action-menu-wrapper">
 
-                                    <button type="button" class="more-btn" onclick="toggleActionMenu(this)">
+                                    <button type="button" class="more-btn" onclick="toggleActionMenu(this)" aria-label="More actions">
 
-                                      ⋮
+                                        <i class="fa-solid fa-ellipsis-vertical"></i>
 
                                     </button>
 
@@ -453,41 +446,15 @@
                                         <!-- View Lead -->
                                         <a href="{% url 'leads:lead_capture_details' lead.id %}">
 
-                                            👁 View
+                                            <i class="fa-solid fa-eye"></i> View
 
                                         </a>
 
-                                        {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" or request.user.staff_profile.role.role_name == "Sales Exec Lead" or request.user.staff_profile.role.role_name == "Sales Exec" %}
-                                        {% if not lead.followup_completed %}
-
-                                            <!-- Mark Completed -->
-                                            <form method="POST"
-                                                  action="{% url 'leads:mark_followup_completed' lead.id %}">
-
-                                                {% csrf_token %}
-                                                     
-                                                <button type="submit">
-
-                                                    ✓ Mark Completed
-
-                                                </button>
-
-                                            </form>
-
-                                        {% else %}
-
-                                            <span class="already-completed">
-
-                                                ✓ Completed
-
-                                            </span>
-
-                                        {% endif %}
-                                        {% endif %}
+                                        
 
                                     </div>
 
-                                </div>
+                                
 
                             </div>
 
@@ -502,80 +469,80 @@
             </table>
 
         </div>
- <!-- PAGINATION -->
 
-<div class="pagination-wrapper">
+        <!-- PAGINATION -->
+        <div class="pagination-wrapper">
 
-    <div class="pagination-controls">
+            <div class="pagination-controls">
 
-        <!-- Previous -->
-        {% if page_obj.has_previous %}
+                <!-- Previous -->
+                {% if page_obj.has_previous %}
 
-            <a href="?filter={{ current_filter }}{% if search_query %}&search={{ search_query|urlencode }}{% endif %}&page={{ page_obj.previous_page_number }}" class="page-arrow">
-                ‹
-            </a>
+                    <a href="?filter={{ current_filter }}{% if search_query %}&search={{ search_query|urlencode }}{% endif %}&page={{ page_obj.previous_page_number }}" class="page-arrow" aria-label="Previous page">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </a>
 
-        {% else %}
+                {% else %}
 
-            <span class="page-arrow disabled">
-                ‹
-            </span>
+                    <span class="page-arrow disabled">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </span>
 
-        {% endif %}
-
-
-        <!-- Page Numbers -->
-        {% for num in page_obj.paginator.page_range %}
-
-            {% if page_obj.number == num %}
-
-                <span class="page-number active">
-                    {{ num }}
-                </span>
-
-            {% else %}
-
-                <a href="?filter={{ current_filter }}{% if search_query %}&search={{ search_query|urlencode }}{% endif %}&page={{ num }}"
-                   class="page-number">
-                    {{ num }}
-                </a>
-
-            {% endif %}
-
-        {% endfor %}
+                {% endif %}
 
 
-        <!-- Next -->
-        {% if page_obj.has_next %}
+                <!-- Page Numbers -->
+                {% for num in page_obj.paginator.page_range %}
 
-            <a href="?filter={{ current_filter }}{% if search_query %}&search={{ search_query|urlencode }}{% endif %}&page={{ page_obj.next_page_number }}"
-               class="page-arrow">
-                ›
-            </a>
+                    {% if page_obj.number == num %}
 
-        {% else %}
+                        <span class="page-number active">
+                            {{ num }}
+                        </span>
 
-            <span class="page-arrow disabled">
-                ›
-            </span>
+                    {% else %}
 
-        {% endif %}
+                        <a href="?filter={{ current_filter }}{% if search_query %}&search={{ search_query|urlencode }}{% endif %}&page={{ num }}"
+                           class="page-number">
+                            {{ num }}
+                        </a>
 
-    </div>
+                    {% endif %}
 
-</div>
+                {% endfor %}
+
+
+                <!-- Next -->
+                {% if page_obj.has_next %}
+
+                    <a href="?filter={{ current_filter }}{% if search_query %}&search={{ search_query|urlencode }}{% endif %}&page={{ page_obj.next_page_number }}"
+                       class="page-arrow" aria-label="Next page">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </a>
+
+                {% else %}
+
+                    <span class="page-arrow disabled">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+        </div>
 
         {% else %}
 
             <div class="no-data">
 
                 <div class="no-data-icon">
-                    📋
+                    <i class="fa-solid fa-clipboard-list"></i>
                 </div>
 
-                <h3>No Follow-Ups Found </h3>
+                <h3>No Follow-Ups Found</h3>
 
-                <p> There are no follow-ups available for this filter. </p>
+                <p>There are no follow-ups available for this filter.</p>
 
             </div>
 

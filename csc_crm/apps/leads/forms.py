@@ -4,6 +4,7 @@ from django import forms
 from django.db.models import Q
 from csc_crm.apps.admissions.models import Course
 from .models import *
+from .permissions import ROLE_GROUPS, group_of_user
 
 
 class LeadCaptureForm(forms.ModelForm):
@@ -11,7 +12,7 @@ class LeadCaptureForm(forms.ModelForm):
     class Meta:
         model = LeadCapture
         fields = '__all__'
-        exclude = ['lead_id', 'created_at', 'updated_at']
+        exclude = ['lead_id', 'created_at', 'updated_at', 'assigned_at']
         widgets = {
             'enquiry_date': forms.DateInput(attrs={
                 'type': 'date',
@@ -131,6 +132,36 @@ class CallLogForm(forms.ModelForm):
         return cleaned
 
 
+# ================================ LEAD CAPTURE TARGET (MARKETING) ================================
+def _lead_target_overlaps(staff, start, end, exclude_pk=None):
+    """True when the staff already has a lead capture target touching [start, end]."""
+    qs = LeadCaptureTarget.objects.filter(
+        assigned_to=staff,
+        start_date__lte=end,
+        end_date__gte=start,
+    )
+
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+
+    return qs.exists()
+
+
+def lead_target_assignable_roles(user):
+    """
+    Who may receive a Lead Capture Target, by the role of the person assigning:
+
+        Admin / Manager  -> Marketing Lead + Digital Marketing
+        Marketing Lead   -> Digital Marketing only
+        anyone else      -> Digital Marketing only (they cannot assign anyway,
+                            the view blocks them)
+    """
+    if user and group_of_user(user) == 'admin':
+        return ['marketing lead', 'digital marketing']
+
+    return ['digital marketing']
+
+
 # Lead Capture Target Form (Marketing)
 class LeadCaptureTargetForm(forms.ModelForm):
 
@@ -161,11 +192,11 @@ class LeadCaptureTargetForm(forms.ModelForm):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
 
-        # Only active Marketing team members
-        queryset = Staff.objects.filter(
-            department__dept_name='Marketing',
-            status='active'
-        )
+        role_filter = Q()
+        for role_name in lead_target_assignable_roles(user):
+            role_filter |= Q(role__role_name__iexact=role_name)
+
+        queryset = Staff.objects.filter(role_filter, status='active')
 
         # Don't show the logged-in user's own name
         if user:
@@ -174,7 +205,10 @@ class LeadCaptureTargetForm(forms.ModelForm):
             if staff:
                 queryset = queryset.exclude(id=staff.id)
 
-        self.fields['assigned_to'].queryset = queryset
+        # A staff outside this list is rejected on save as well
+        # ("Select a valid choice"), even if the POST is edited by hand.
+        self.fields['assigned_to'].queryset = queryset.order_by('first_name', 'last_name')
+        self.fields['assigned_to'].empty_label = 'Select Team Member'
 
     def clean_end_date(self):
         end_date = self.cleaned_data.get('end_date')
@@ -196,7 +230,21 @@ class LeadCaptureTargetForm(forms.ModelForm):
             )
 
         return target_count
-    
+
+    def clean(self):
+        cleaned = super().clean()
+
+        staff = cleaned.get('assigned_to')
+        end = cleaned.get('end_date')
+        start = timezone.localdate()    # a new target always starts today
+
+        if staff and end and end >= start and _lead_target_overlaps(staff, start, end):
+            raise forms.ValidationError(
+                'This staff already has a lead capture target in this period.'
+            )
+
+        return cleaned
+
 
 # Lead Capture Target UPDATE Form (Marketing)
 # Assignee cannot be changed here - only the target count and end date,
@@ -230,6 +278,24 @@ class LeadCaptureTargetUpdateForm(forms.ModelForm):
 
         return target_count
 
+    def clean(self):
+        cleaned = super().clean()
+
+        end = cleaned.get('end_date')
+        start = self.instance.start_date
+
+        if end:
+            if end < start:
+                self.add_error('end_date', 'End date cannot be before the start date.')
+            elif _lead_target_overlaps(
+                self.instance.assigned_to, start, end, exclude_pk=self.instance.pk
+            ):
+                raise forms.ValidationError(
+                    'This staff already has another lead capture target in this period.'
+                )
+
+        return cleaned
+
 
 class LeadCaptureTargetProgressForm(forms.Form):
     """Team member self-reports how many leads they captured — no access
@@ -244,3 +310,191 @@ class LeadCaptureTargetProgressForm(forms.Form):
             'min': 1,
         }),
     )
+
+
+# ================================ SALES EXEC: LIMITED LEAD EDIT ================================
+# Sales Exec may change ONLY these two fields of their own lead.
+STATUS_EDIT_FIELDS = ('next_followup_date', 'initial_status')
+
+
+class LeadStatusForm(forms.ModelForm):
+    """Used to SAVE a Sales Exec edit. Only follow-up date and status are
+    accepted, anything else in the POST is ignored."""
+
+    class Meta:
+        model = LeadCapture
+        fields = list(STATUS_EDIT_FIELDS)
+        widgets = {
+            'next_followup_date': forms.DateInput(attrs={
+                'type': 'date',
+                'id': 'nextFollowUpDate',
+            }),
+        }
+
+
+def lock_form_for_status_edit(form):
+    """Used to DISPLAY the full lead form: every field except follow-up date
+    and status is shown prefilled and disabled."""
+    for name, field in form.fields.items():
+        if name not in STATUS_EDIT_FIELDS:
+            field.disabled = True
+
+
+# ================================ SALES TARGET (SALES TEAM) ================================
+def _sales_target_overlaps(staff, start, end, exclude_pk=None):
+    """True when the staff already has a sales target touching [start, end].
+    Overlaps are blocked so one lead is never counted in two targets."""
+    qs = SalesTarget.objects.filter(
+        assigned_to=staff,
+        start_date__lte=end,
+        end_date__gte=start,
+    )
+
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+
+    return qs.exists()
+
+
+def sales_target_assignable_groups(user):
+    """
+    Who may receive a Sales Target, by the role of the person assigning:
+
+        Admin / Manager  -> Sales Lead + Sales Exec
+        Sales Lead       -> Sales Exec only
+        anyone else      -> Sales Exec only (they cannot assign anyway,
+                            the view blocks them)
+    """
+    if group_of_user(user) == 'admin':
+        return {'sales_lead', 'sales_exec'}
+
+    return {'sales_exec'}
+
+
+class SalesTargetForm(forms.ModelForm):
+
+    class Meta:
+        model = SalesTarget
+        fields = ['assigned_to', 'required_percent', 'start_date', 'end_date']
+        widgets = {
+            'assigned_to': forms.Select(attrs={
+                'id': 'id_sales_assigned_to',
+            }),
+            'required_percent': forms.NumberInput(attrs={
+                'id': 'id_sales_percent',
+                'placeholder': 'e.g. 50',
+                'min': 1,
+                'max': 100,
+            }),
+            'start_date': forms.DateInput(attrs={
+                'type': 'date',
+                'id': 'id_sales_start_date',
+            }),
+            'end_date': forms.DateInput(attrs={
+                'type': 'date',
+                'id': 'id_sales_end_date',
+            }),
+        }
+        labels = {
+            'assigned_to': 'Team Member',
+            'required_percent': 'Required Enrollment % (of assigned leads)',
+            'start_date': 'Start Date',
+            'end_date': 'End Date',
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+
+        # Roles the logged-in user is allowed to assign to,
+        # taken from permissions.ROLE_GROUPS
+        allowed_groups = sales_target_assignable_groups(user) if user else {'sales_exec'}
+
+        allowed_roles = [
+            role for role, group in ROLE_GROUPS.items()
+            if group in allowed_groups
+        ]
+
+        role_filter = Q()
+        for role_name in allowed_roles:
+            role_filter |= Q(role__role_name__iexact=role_name)
+
+        queryset = Staff.objects.filter(role_filter, status='active')
+
+        # Don't show the logged-in user's own name
+        if user:
+            staff = getattr(user, 'staff_profile', None)
+
+            if staff:
+                queryset = queryset.exclude(id=staff.id)
+
+        # A staff outside this list is rejected on save as well
+        # ("Select a valid choice"), even if the POST is edited by hand.
+        self.fields['assigned_to'].queryset = queryset.order_by('first_name', 'last_name')
+        self.fields['assigned_to'].empty_label = 'Select Team Member'
+
+    def clean_end_date(self):
+        end_date = self.cleaned_data.get('end_date')
+
+        if end_date and end_date < timezone.localdate():
+            raise forms.ValidationError('End date cannot be in the past.')
+
+        return end_date
+
+    def clean(self):
+        cleaned = super().clean()
+
+        staff = cleaned.get('assigned_to')
+        start = cleaned.get('start_date')
+        end = cleaned.get('end_date')
+
+        if start and end:
+            if end < start:
+                self.add_error('end_date', 'End date cannot be before the start date.')
+            elif staff and _sales_target_overlaps(staff, start, end):
+                raise forms.ValidationError(
+                    'This staff already has a sales target in this period.'
+                )
+
+        return cleaned
+
+
+# Sales target UPDATE form: assignee and start date stay fixed
+class SalesTargetUpdateForm(forms.ModelForm):
+
+    class Meta:
+        model = SalesTarget
+        fields = ['required_percent', 'end_date']
+        widgets = {
+            'required_percent': forms.NumberInput(attrs={
+                'id': 'id_edit_sales_percent',
+                'min': 1,
+                'max': 100,
+            }),
+            'end_date': forms.DateInput(attrs={
+                'type': 'date',
+                'id': 'id_edit_sales_end_date',
+            }),
+        }
+        labels = {
+            'required_percent': 'Required Enrollment %',
+            'end_date': 'End Date',
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+
+        end = cleaned.get('end_date')
+        start = self.instance.start_date
+
+        if end:
+            if end < start:
+                self.add_error('end_date', 'End date cannot be before the start date.')
+            elif _sales_target_overlaps(
+                self.instance.assigned_to, start, end, exclude_pk=self.instance.pk
+            ):
+                raise forms.ValidationError(
+                    'This staff already has another sales target in this period.'
+                )
+
+        return cleaned

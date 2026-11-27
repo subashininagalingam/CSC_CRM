@@ -2,6 +2,39 @@
 {% load static %}
 {% block content %}
 {% include 'partials/toast_messages.html' %}
+<style>
+    .target-pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 14px 20px;
+    }
+    .target-page-info { font-size: 12px; color: #6b7280; }
+    .target-page-links { display: flex; flex-wrap: wrap; gap: 6px; }
+    .target-page-links a,
+    .target-page-links span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 34px;
+        height: 34px;
+        padding: 0 10px;
+        box-sizing: border-box;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        background: #fff;
+        color: #262170;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .target-page-links a:hover { background: #f0effa; }
+    .target-page-links .active { background: #262170; border-color: #262170; color: #fff; }
+    .target-page-links .disabled { opacity: 0.45; }
+    .target-page-links .gap { border: none; background: none; }
+</style>
 <div class="target-container">
 
     <header class="target-header">
@@ -204,6 +237,41 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- PAGINATION -->
+        {% if page_obj.has_other_pages %}
+        <nav class="target-pagination" aria-label="Lead capture target pages">
+
+            <span class="target-page-info">
+                Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ total_count }} targets
+            </span>
+
+            <div class="target-page-links">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}">Prev</a>
+                {% else %}
+                <span class="disabled">Prev</span>
+                {% endif %}
+
+                {% for number in page_range %}
+                    {% if number == page_obj.number %}
+                    <span class="active" aria-current="page">{{ number }}</span>
+                    {% elif number == page_obj.paginator.ELLIPSIS %}
+                    <span class="gap">{{ number }}</span>
+                    {% else %}
+                    <a href="?page={{ number }}">{{ number }}</a>
+                    {% endif %}
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}">Next</a>
+                {% else %}
+                <span class="disabled">Next</span>
+                {% endif %}
+            </div>
+
+        </nav>
+        {% endif %}
 
         {% else %}
 

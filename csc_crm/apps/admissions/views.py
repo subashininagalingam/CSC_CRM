@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.conf import settings
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.staticfiles import finders
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -49,6 +50,36 @@ def is_hr(request):
 def is_trainer(request):
     return get_role(request) == 'Trainer'
 
+def get_safe_next(request):
+    """
+    Returns the ?next= / posted next URL (e.g. the filtered batch page the user
+    came from) only if it points back to this site; otherwise None.
+    """
+    nxt = request.POST.get('next') or request.GET.get('next')
+    if nxt and url_has_allowed_host_and_scheme(
+        nxt,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return nxt
+    return None
+
+
+def student_list_url_for(student_obj):
+    """
+    Fallback when no ?next= is available: the student list filtered to the
+    batch this student belongs to (or the plain list if they have no batch).
+    """
+    batch_id = (
+        Enrollment.objects
+        .filter(admission__student=student_obj, batch__isnull=False)
+        .values_list('batch_id', flat=True)
+        .first()
+    )
+    url = reverse('student_list')
+    return f"{url}?batch={batch_id}" if batch_id else url
+
+
 
 def get_selected_batch(request):
     """
@@ -80,44 +111,138 @@ def get_selected_batch(request):
             raise PermissionDenied
 
     return batch
- 
- 
+
+
+def _is_completed_batch(batch):                                         # NEW
+    """A batch is completed once its end date is before today."""
+    if batch is None:
+        return False
+
+    end_date = getattr(batch, 'end_date', None)
+    if end_date and end_date < timezone.localdate():
+        return True
+
+    status = getattr(batch, 'display_status', '') or ''
+    if callable(status):
+        status = status()
+
+    return str(status).lower() == 'completed'
+
+
+def _available_batches():
+    """Batches that are NOT completed (the only ones a student can join)."""
+    return [
+        b for b in Batch.objects.order_by('batch_name')
+        if not _is_completed_batch(b)
+    ]
+
+
+def _available_batch_ids():
+    return [b.id for b in _available_batches()]
+
+
+def _own_leads(request):
+    """
+    Leads the logged-in user may use for an admission.
+      - Sales Exec / Sales Exec Lead -> ONLY leads assigned to themselves
+      - Admin / Manager              -> all leads
+    """
+    if is_sales_team(request):
+        staff = getattr(request.user, 'staff_profile', None)
+
+        if not staff:
+            return LeadCapture.objects.none()
+
+        return LeadCapture.objects.filter(assigned_to=staff)
+
+    return LeadCapture.objects.all()
+
+
+def _sales_exec_owns_lead(request, student_data):
+    """
+    Sales Exec may register an admission ONLY for one of their own leads:
+    the posted lead_id (autofill) or a lead with the same phone / email.
+    """
+    own = _own_leads(request)
+
+    posted = request.POST.get('lead_id', '').strip()
+    if posted.isdigit() and own.filter(id=int(posted)).exists():
+        return True
+
+    phone = str(student_data.get('phone_no') or '').strip()
+    email = str(student_data.get('email') or '').strip()
+
+    match = Q()
+    if phone:
+        match |= Q(phone_no__endswith=phone[-10:])
+    if email:
+        match |= Q(email__iexact=email)
+
+    if not match:
+        return False
+
+    return own.filter(match).exists()
+
+
 @login_required
 def search_lead_for_admission(request):
-    """Lead lookup for the Student Register 'First Name' autofill."""
- 
+    """
+    Lead lookup for the Student Register 'First Name' autofill.
+      - Sales Exec sees ONLY their own leads (no other lead is ever returned)
+      - enrolled leads are hidden
+      - ?batches=1 -> list of NON-completed batches for the Batch dropdown
+    """
+
+    if not (is_admin_manager(request) or is_sales_team(request)):
+        return JsonResponse({'leads': [], 'batches': []}, status=403)
+
+    # ---------- batches mode (used by register.js) ----------
+    if request.GET.get('batches'):
+        return JsonResponse({
+            'batches': [
+                {
+                    'id': b.id,
+                    'batch_name': b.batch_name,
+                    'course_id': b.course_id,
+                }
+                for b in _available_batches()
+            ]
+        })
+
     query = request.GET.get('q', '').strip()
- 
+
     results = []
- 
+
     if len(query) >= 2:
         leads = (
-            LeadCapture.objects
+            _own_leads(request)
             .select_related('course_interested')
             .filter(lead_name__icontains=query)
+            .exclude(initial_status='enrolled')
             .order_by('lead_name')[:10]
         )
- 
+
         results = [
             {
                 'id': lead.id,
                 'lead_name': lead.lead_name,
                 'email': lead.email,
                 'phone_no': lead.phone_no,
+                'initial_status': lead.initial_status,
                 # Course id: matches the Course dropdown option value directly
-                'course_interested': lead.course_interested_id,       # CHANGED
-                'course_interested_label': (                          # CHANGED
+                'course_interested': lead.course_interested_id,
+                'course_interested_label': (
                     lead.course_interested.course_name
                     if lead.course_interested else ''
                 ),
             }
             for lead in leads
         ]
- 
+
     return JsonResponse({'leads': results})
 
 
-def _mark_lead_enrolled(request, student_obj):                         # NEW
+def _mark_lead_enrolled(request, student_obj):
     """
     Once a student is registered, the matching lead becomes 'Enrolled'.
     Matches: the lead picked in the autofill (posted lead_id) and any lead
@@ -164,6 +289,7 @@ def student(request):
     student_form = StudentForm()
     admission_form = AdmissionForm()
     enrollment_form = EnrollmentForm()
+    enrollment_form.fields['batch'].queryset = Batch.objects.filter(id__in=_available_batch_ids())
 
     courses = Course.objects.all()
     is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -184,6 +310,7 @@ def student(request):
         student_form = StudentForm(request.POST, request.FILES)
         admission_form = AdmissionForm(request.POST)
         enrollment_form = EnrollmentForm(request.POST, request.FILES)
+        enrollment_form.fields['batch'].queryset = Batch.objects.filter(id__in=_available_batch_ids())
 
         # Validate each form separately for accurate debugging
         student_valid = student_form.is_valid()
@@ -209,21 +336,45 @@ def student(request):
 
             selected_course = admission_form.cleaned_data['course_name']
 
+            # ---------- batch / lead checks ----------
+            error_field = None
+            error_text = None
+
             if (
                 not enrollment_preview.batch
                 or enrollment_preview.batch.course_id != selected_course.id
             ):
-                error_msg = "Selected batch does not belong to selected course."
+                error_field = 'batch'
+                error_text = "Selected batch does not belong to selected course."
+
+            elif _is_completed_batch(enrollment_preview.batch):
+                error_field = 'batch'
+                error_text = (
+                    "Completed batches cannot be selected. "
+                    "Please choose an active or upcoming batch."
+                )
+
+            elif (
+                is_sales_team(request)
+                and not _sales_exec_owns_lead(request, student_form.cleaned_data)
+            ):
+                error_field = 'first_name'
+                error_text = (
+                    "You can register an admission only for your own leads. "
+                    "Select your lead from the First Name search."
+                )
+
+            if error_text:
 
                 if is_ajax:
                     return JsonResponse({
                         'success': False,
                         'errors': {
-                            'batch': [error_msg]
+                            error_field: [error_text]
                         }
                     })
 
-                messages.error(request, error_msg)
+                messages.error(request, error_text)
 
             else:
                 try:
@@ -340,12 +491,25 @@ def student(request):
 
             messages.error(request, error_msg)
 
+    # Only NON-completed batches go to the page. The Batch dropdown is built
+    # from this list, so completed batches can never be selected.
+    available_batches = [
+        {
+            'id': b.id,
+            'batch_name': b.batch_name,
+            'course_id': b.course_id,
+        }
+        for b in Batch.objects.order_by('batch_name')
+        if not _is_completed_batch(b)
+    ]
+
     return render(request, 'admissions/register.html', {
         'student_form': student_form,
         'admission_form': admission_form,
         'enrollment_form': enrollment_form,
         'courses': courses,
         'locked_batch': locked_batch,
+        'available_batches': available_batches,
     })
 
 def delete_student_document(request, pk):
@@ -380,6 +544,7 @@ def _get_summary_value(summary, key, default=0):
 
 
 @login_required(login_url='staff_login')
+
 def fee_dashboard(request):
     if not is_admin_manager(request):
         messages.error(request, "You do not have permission to access fee dashboard.")
@@ -415,11 +580,11 @@ def fee_dashboard(request):
 
         total_fee = (
             admission.course_name.course_fee
-            if admission and admission.course_name else 0
+            if admission and admission.course_name else Decimal("0")
         )
 
-        paid = student.total_paid_db or 0
-        pending = max(total_fee - paid, 0)
+        paid = student.total_paid_db or Decimal("0")
+        pending = max(total_fee - paid, Decimal("0"))
 
         if batch:
             bt = batch_totals.setdefault(
@@ -465,8 +630,8 @@ def fee_dashboard(request):
         student_id = request.POST.get("student")
 
         try:
-            amount = float(request.POST.get("amount"))
-        except (TypeError, ValueError):
+            amount = Decimal(str(request.POST.get("amount", "")).strip())
+        except (InvalidOperation, TypeError, ValueError):
             messages.error(request, "Invalid amount.")
             return redirect("fee_dashboard")
 
@@ -486,11 +651,11 @@ def fee_dashboard(request):
 
         total_fee = (
             admission.course_name.course_fee
-            if admission and admission.course_name else 0
+            if admission and admission.course_name else Decimal("0")
         )
 
-        paid_amount = sum(p.amount for p in student_obj.payments.all())
-        pending_amount = max(total_fee - paid_amount, 0)
+        paid_amount = sum((p.amount for p in student_obj.payments.all()), Decimal("0"))
+        pending_amount = max(total_fee - paid_amount, Decimal("0"))
 
         if amount <= 0:
             messages.error(request, "Amount must be greater than 0.")
@@ -624,7 +789,6 @@ def fee_dashboard(request):
         "selected_batch_id": selected_batch_id,
         "chart_data": chart_data,
     })
-
 
 @login_required(login_url='staff_login')
 def search_student_by_name(request):
@@ -1143,6 +1307,7 @@ def edit_student(request, id):
         admission.save()
 
         batch_id = request.POST.get('batch')
+        old_batch_id = enrollment.batch_id
 
         if batch_id:
             enrollment.batch_id = batch_id
@@ -1155,14 +1320,26 @@ def edit_student(request, id):
             " Student details updated successfully"
         )
 
-        return redirect('student_list')
+        # Return to the exact page the user came from (same batch, filters and
+        # page number). If the student was moved to a different batch they no
+        # longer appear in the old one, so show the new batch instead.
+        batch_changed = (
+            batch_id and str(old_batch_id) != str(batch_id)
+        )
+        next_url = get_safe_next(request)
+
+        if next_url and not batch_changed:
+            return redirect(next_url)
+
+        return redirect(student_list_url_for(student_obj))
 
     return render(request, "admissions/edit_student.html", {
         'student': student_obj,
         'admission': admission,
         'enrollment': enrollment,
         'courses': courses,
-        'batches': batches
+        'batches': batches,
+        'back_url': get_safe_next(request) or student_list_url_for(student_obj),
     })
 
 
@@ -1173,11 +1350,12 @@ def delete_student(request, id):
         return redirect('student_list')
 
     student_obj = get_object_or_404(Student, id=id)
+    back_url = get_safe_next(request) or student_list_url_for(student_obj)
     student_obj.delete()
 
     messages.success(request, "Student deleted successfully")
 
-    return redirect('student_list')
+    return redirect(back_url)
 
 
 @login_required(login_url='staff_login')
@@ -1351,6 +1529,7 @@ def view_student(request, id):
 
         return render(request, "admissions/view_student_trainer.html", {
             'student': student_obj,
+            'back_url': get_safe_next(request) or student_list_url_for(student_obj),
         })
 
     admission = student_obj.admissions.first()
@@ -1364,6 +1543,7 @@ def view_student(request, id):
         'payments': payments,
         'total_paid': student_obj.total_paid(),
         'pending': student_obj.pending_amount(),
+        'back_url': get_safe_next(request) or student_list_url_for(student_obj),
     })
 
 

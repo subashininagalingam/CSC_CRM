@@ -9,7 +9,7 @@
 // 5. DOB validation - minimum 18 years
 // 6. Start/Admission Date - TODAY + PREVIOUS 1 MONTH ONLY
 // 7. Course -> Duration/Fee auto fill
-// 8. Course -> Batch AJAX loading
+// 8. Course -> Batch AJAX loading (COMPLETED batches are hidden)
 // 9. Gender / Address / Course / Batch validation
 // 10. Photo validation
 // 11. ID Proof / Certificate validation
@@ -17,8 +17,16 @@
 // 13. Automatic scroll to first error
 // 14. AJAX form submit
 // 15. Educational Qualification - letters, space, "." and "," only
+//     (validated on input / blur / submit + server error mapping)
 // 16. Email - maximum 40 characters
 // ============================================================
+
+console.log("register.js v4 loaded");
+
+if (window.__registerJsLoaded) {
+    console.warn("register.js was included twice - ignoring the second copy");
+} else {
+window.__registerJsLoaded = true;
 
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -62,35 +70,19 @@ document.addEventListener("DOMContentLoaded", () => {
     // Email maximum length
     const EMAIL_MAX_LENGTH = 40;
 
-    const photoProgressBar =
-        document.getElementById("photoProgressBar");
+    const photoProgressBar = document.getElementById("photoProgressBar");
+    const photoProgressText = document.getElementById("PhotoProgressText");
+    const removePhotoBtn = document.getElementById("removePhotoBtn");
 
-    const photoProgressText =
-        document.getElementById("PhotoProgressText");
+    const idProofProgressBar = document.getElementById("idProofProgressBar");
+    const idProofProgressText = document.getElementById("idProofProgressText");
+    const removeIdProofBtn = document.getElementById("removeIdProofBtn");
 
-    const removePhotoBtn =
-        document.getElementById("removePhotoBtn");
+    const certificateProgressBar = document.getElementById("certificateProgressBar");
+    const certificateProgressText = document.getElementById("certificateProgressText");
+    const removeCertificateBtn = document.getElementById("removeCertificateBtn");
 
-    const idProofProgressBar =
-        document.getElementById("idProofProgressBar");
-
-    const idProofProgressText =
-        document.getElementById("idProofProgressText");
-
-    const removeIdProofBtn =
-        document.getElementById("removeIdProofBtn");
-
-    const certificateProgressBar =
-        document.getElementById("certificateProgressBar");
-
-    const certificateProgressText =
-        document.getElementById("certificateProgressText");
-
-    const removeCertificateBtn =
-        document.getElementById("removeCertificateBtn");
-
-    const submitBtn =
-        form.querySelector('button[type="submit"]');
+    const submitBtn = form.querySelector('button[type="submit"]');
 
 
     // ============================================================
@@ -125,15 +117,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (phoneInput) {
-    phoneInput.placeholder = "10 digit mobile number";
-    phoneInput.setAttribute("maxlength", "10");
-    phoneInput.setAttribute("inputmode", "numeric");
+        phoneInput.placeholder = "10 digit mobile number";
+        phoneInput.setAttribute("maxlength", "10");
+        phoneInput.setAttribute("inputmode", "numeric");
     }
 
     if (guardianPhoneInput) {
-    guardianPhoneInput.placeholder = "10 digit mobile number";
-    guardianPhoneInput.setAttribute("maxlength", "10");
-    guardianPhoneInput.setAttribute("inputmode", "numeric");
+        guardianPhoneInput.placeholder = "10 digit mobile number";
+        guardianPhoneInput.setAttribute("maxlength", "10");
+        guardianPhoneInput.setAttribute("inputmode", "numeric");
     }
 
 
@@ -146,10 +138,12 @@ document.addEventListener("DOMContentLoaded", () => {
     // Educational Qualification: letters, space, "." and ","
     const qualificationRegex = /^[A-Za-z .,]+$/;
 
+    const QUALIFICATION_ERROR =
+        "Educational Qualification should contain only alphabets, '.' and ','.";
+
     const basicEmailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
     const indianPhonePattern = /^[6-9]\d{9}$/;
-
 
     const allowedDomainEndings = [
         ".com",
@@ -169,24 +163,12 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================================
 
     const staticErrorIds = {
-
-        id_email:
-            "email-error",
-
-        id_phone_no:
-            "phone-error",
-
-        id_guardian_phone_no:
-            "guardian-phone-error",
-
-        id_photo:
-            "photo-error",
-
-        idProofInput:
-            "idproof-error",
-
-        certificateInput:
-            "certificate-error"
+        id_email: "email-error",
+        id_phone_no: "phone-error",
+        id_guardian_phone_no: "guardian-phone-error",
+        id_photo: "photo-error",
+        idProofInput: "idproof-error",
+        certificateInput: "certificate-error"
     };
 
 
@@ -200,9 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const id = staticErrorIds[input.id];
 
-        return id
-            ? document.getElementById(id)
-            : null;
+        return id ? document.getElementById(id) : null;
     }
 
 
@@ -216,26 +196,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         input.classList.add("error-input");
 
-        const staticSpan =
-            getStaticErrorSpan(input);
+        const staticSpan = getStaticErrorSpan(input);
 
         if (staticSpan) {
-
             staticSpan.textContent = message;
-
             return;
         }
 
-        let error =
-            input.parentElement?.querySelector(".custom-error");
+        let error = input.parentElement?.querySelector(".custom-error");
 
         if (!error) {
-
             error = document.createElement("span");
-
-            error.className =
-                "custom-error error";
-
+            error.className = "custom-error error";
             input.parentElement.appendChild(error);
         }
 
@@ -253,21 +225,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         input.classList.remove("error-input");
 
-        const staticSpan =
-            getStaticErrorSpan(input);
+        const staticSpan = getStaticErrorSpan(input);
 
         if (staticSpan) {
-
             staticSpan.textContent = "";
-
             return;
         }
 
-        const error =
-            input.parentElement?.querySelector(".custom-error");
+        const error = input.parentElement?.querySelector(".custom-error");
 
         if (error) {
-
             error.textContent = "";
         }
     }
@@ -279,8 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function scrollToFirstError() {
 
-        const firstError =
-            document.querySelector(".error-input");
+        const firstError = document.querySelector(".error-input");
 
         if (!firstError) return;
 
@@ -294,9 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
             setTimeout(() => {
 
                 try {
-                    firstError.focus({
-                        preventScroll: true
-                    });
+                    firstError.focus({ preventScroll: true });
                 } catch (err) {
                     firstError.focus();
                 }
@@ -313,12 +277,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function sanitizeIndianPhone(input) {
 
-    if (!input) return;
+        if (!input) return;
 
-    // Only digits, max 10
-    input.value = input.value
-        .replace(/\D/g, "")
-        .substring(0, 10);
+        // Only digits, max 10
+        input.value = input.value
+            .replace(/\D/g, "")
+            .substring(0, 10);
     }
 
 
@@ -328,53 +292,51 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function attachPhoneKeyboardValidation(input) {
 
-    if (!input) return;
+        if (!input) return;
 
-    input.addEventListener("keydown", function (e) {
+        input.addEventListener("keydown", function (e) {
 
-        const allowedKeys = [
-            "Backspace", "Delete",
-            "ArrowLeft", "ArrowRight",
-            "ArrowUp", "ArrowDown",
-            "Tab", "Home", "End"
-        ];
+            const allowedKeys = [
+                "Backspace", "Delete",
+                "ArrowLeft", "ArrowRight",
+                "ArrowUp", "ArrowDown",
+                "Tab", "Home", "End"
+            ];
 
-        if (allowedKeys.includes(e.key)) return;
+            if (allowedKeys.includes(e.key)) return;
 
-        // Ctrl/Cmd shortcuts (copy, paste, select all)
-        if (e.ctrlKey || e.metaKey) return;
+            // Ctrl/Cmd shortcuts (copy, paste, select all)
+            if (e.ctrlKey || e.metaKey) return;
 
-        if (/^[0-9]$/.test(e.key)) {
+            if (/^[0-9]$/.test(e.key)) {
 
-            // First digit must be 6-9
-            if (this.selectionStart === 0 && !/[6-9]/.test(e.key)) {
-                e.preventDefault();
+                // First digit must be 6-9
+                if (this.selectionStart === 0 && !/[6-9]/.test(e.key)) {
+                    e.preventDefault();
+                    return;
+                }
+
+                // Max 10 digits
+                if (
+                    this.value.length >= 10 &&
+                    this.selectionStart === this.selectionEnd
+                ) {
+                    e.preventDefault();
+                }
+
                 return;
             }
 
-            // Max 10 digits
-            if (
-                this.value.length >= 10 &&
-                this.selectionStart === this.selectionEnd
-            ) {
-                e.preventDefault();
-            }
-
-            return;
-        }
-
-        e.preventDefault();
-    });
+            e.preventDefault();
+        });
     }
+
 
     // ============================================================
     // PHONE PASTE VALIDATION
     // ============================================================
 
-    function attachPhonePasteValidation(
-        input,
-        validateFunction
-    ) {
+    function attachPhonePasteValidation(input, validateFunction) {
 
         if (!input) return;
 
@@ -382,27 +344,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
             e.preventDefault();
 
-            let pasted =
-                (e.clipboardData || window.clipboardData)
-                    .getData("text");
+            let pasted = (e.clipboardData || window.clipboardData).getData("text");
 
             pasted = pasted.replace(/\D/g, "");
-
 
             if (pasted.length > 10 && pasted.startsWith("91")) {
                 pasted = pasted.substring(2);
             }
             if (pasted.length > 10 && pasted.startsWith("0")) {
-                 pasted = pasted.substring(1);
+                pasted = pasted.substring(1);
             }
 
             pasted = pasted.substring(0, 10);
 
-            const start =
-                this.selectionStart;
-
-            const end =
-                this.selectionEnd;
+            const start = this.selectionStart;
+            const end = this.selectionEnd;
 
             this.value =
                 this.value.substring(0, start) +
@@ -438,35 +394,64 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!courseInput) return;
 
-        const selected =
-            courseInput.options[
-                courseInput.selectedIndex
-            ];
+        const selected = courseInput.options[courseInput.selectedIndex];
 
         if (!selected) return;
 
         if (durationInput) {
-
-            durationInput.value =
-                selected.dataset.duration || "";
+            durationInput.value = selected.dataset.duration || "";
         }
 
         if (feeInput) {
-
-            feeInput.value =
-                selected.dataset.fee || "";
+            feeInput.value = selected.dataset.fee || "";
         }
     }
 
 
     if (courseInput) {
 
-        courseInput.addEventListener(
-            "change",
-            updateCourseDetails
-        );
+        courseInput.addEventListener("change", updateCourseDetails);
 
         updateCourseDetails();
+    }
+
+
+    // ============================================================
+    // COMPLETED BATCH CHECK
+    // A batch is "completed" when the API says so, or when its
+    // end date is already before today.
+    // ============================================================
+
+    // Batches sent by Django (json_script) - already WITHOUT completed batches
+    let embeddedBatches = null;
+
+    const batchDataEl = document.getElementById("availableBatches");
+
+    if (batchDataEl) {
+        try {
+            embeddedBatches = JSON.parse(batchDataEl.textContent);
+        } catch (err) {
+            console.error("Unable to read batch data", err);
+        }
+    }
+
+    function isCompletedBatch(batch) {
+
+        const status = String(
+            batch.display_status || batch.status || ""
+        ).toLowerCase();
+
+        if (status === "completed") return true;
+
+        if (batch.end_date) {
+            const end = new Date(batch.end_date + "T00:00:00");
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+
+            if (end < now) return true;
+        }
+
+        return false;
     }
 
 
@@ -478,27 +463,72 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!batchInput) return;
 
-        batchInput.innerHTML = '<option value="">Loading...</option>';
-
         if (!courseId) {
-            batchInput.innerHTML = '<option value="">Select Batch</option>';
+            batchInput.innerHTML = '<option value="">Select course first</option>';
             return;
         }
 
         try {
-            const response = await fetch(
-                `/api/get-batches/?course_id=${encodeURIComponent(courseId)}`
-            );
 
-            if (!response.ok) {
-                throw new Error("Unable to load batches");
+            let batches;
+
+            if (embeddedBatches) {
+
+                // No network call -> no race with any other script
+                batches = embeddedBatches.filter(
+                    b => String(b.course_id) === String(courseId)
+                );
+
+            } else {
+
+                batchInput.innerHTML = '<option value="">Loading...</option>';
+
+                // Same endpoint as the lead search, "?batches=1" returns ONLY
+                // non-completed batches (filtered on the server).
+                const batchUrl = form.dataset.leadSearchUrl
+                    ? `${form.dataset.leadSearchUrl}?batches=1`
+                    : null;
+
+                if (batchUrl) {
+
+                    const response = await fetch(batchUrl);
+
+                    if (!response.ok) {
+                        throw new Error("Unable to load batches");
+                    }
+
+                    const data = await response.json();
+
+                    batches = (data.batches || []).filter(
+                        b => String(b.course_id) === String(courseId)
+                    );
+
+                } else {
+
+                    const response = await fetch(
+                        `/api/get-batches/?course_id=${encodeURIComponent(courseId)}`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error("Unable to load batches");
+                    }
+
+                    batches = await response.json();
+                }
             }
 
-            const batches = await response.json();
+            // Completed batches must never appear in the dropdown
+            const available = batches.filter(batch => !isCompletedBatch(batch));
+
+            if (available.length === 0) {
+                batchInput.innerHTML =
+                    '<option value="">No active batches available</option>';
+                return;
+            }
 
             batchInput.innerHTML = '<option value="">Select Batch</option>';
 
-            batches.forEach(batch => {
+            available.forEach(batch => {
                 const option = document.createElement("option");
                 option.value = batch.id;
                 option.textContent = batch.batch_name;
@@ -563,15 +593,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     applyLockedSelection();
 
-    // "Clear Form" resets everything, so put the locked values back
+    // First load: replace whatever the server rendered in the Batch select
+    // (it may contain completed batches) with the filtered list.
+    if (!lockedCourseId && courseInput) {
+        loadBatches(courseInput.value, null);
+    }
+
+    // "Clear Form" resets everything
     form.addEventListener("reset", () => {
 
-        if (!lockedCourseId || !lockedBatchId) return;
-
         setTimeout(() => {
-            courseInput.value = lockedCourseId;
-            batchInput.value = lockedBatchId;
+
+            if (lockedCourseId && lockedBatchId) {
+                // put the locked values back
+                courseInput.value = lockedCourseId;
+                batchInput.value = lockedBatchId;
+                updateCourseDetails();
+                return;
+            }
+
             updateCourseDetails();
+            loadBatches(courseInput.value, null);
+
         }, 0);
     });
 
@@ -589,33 +632,40 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!input) return true;
 
-        const value =
-            input.value.trim();
+        const value = input.value.trim();
 
         if (value === "") {
-
-            showError(
-                input,
-                `${label} is required.`
-            );
-
+            showError(input, `${label} is required.`);
             return false;
         }
 
         if (!regex.test(value)) {
-
             showError(
                 input,
-                invalidMessage ||
-                `${label} should contain only alphabets.`
+                invalidMessage || `${label} should contain only alphabets.`
             );
-
             return false;
         }
 
         clearError(input);
 
         return true;
+    }
+
+
+    // ============================================================
+    // EDUCATIONAL QUALIFICATION VALIDATION
+    // (same behaviour as the other name fields)
+    // ============================================================
+
+    function validateQualification() {
+
+        return validateName(
+            educationalQualificationInput,
+            "Educational Qualification",
+            qualificationRegex,
+            QUALIFICATION_ERROR
+        );
     }
 
 
@@ -634,53 +684,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!input) return;
 
-        input.addEventListener(
-            "input",
-            () => {
+        input.addEventListener("input", () => {
 
-                input.value =
-                    input.value.replace(
-                        stripPattern,
-                        ""
-                    );
+            input.value = input.value.replace(stripPattern, "");
 
-                validateName(
-                    input,
-                    label,
-                    regex,
-                    invalidMessage
-                );
-            }
-        );
+            validateName(input, label, regex, invalidMessage);
+        });
 
-        input.addEventListener(
-            "blur",
-            () => {
-                validateName(
-                    input,
-                    label,
-                    regex,
-                    invalidMessage
-                );
-            }
-        );
+        input.addEventListener("blur", () => {
+            validateName(input, label, regex, invalidMessage);
+        });
     }
 
 
-    bindLetterOnly(
-        firstNameInput,
-        "First Name"
-    );
+    bindLetterOnly(firstNameInput, "First Name");
 
-    bindLetterOnly(
-        lastNameInput,
-        "Last Name"
-    );
+    bindLetterOnly(lastNameInput, "Last Name");
 
-    bindLetterOnly(
-        guardianNameInput,
-        "Guardian Name"
-    );
+    bindLetterOnly(guardianNameInput, "Guardian Name");
 
     // Educational Qualification -> letters, space, "." and ","
     bindLetterOnly(
@@ -688,7 +709,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "Educational Qualification",
         /[^A-Za-z .,]/g,
         qualificationRegex,
-        "Educational Qualification should contain only alphabets, '.' and ','."
+        QUALIFICATION_ERROR
     );
 
 
@@ -700,51 +721,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!emailInput) return false;
 
-        const email =
-            emailInput.value
-                .trim()
-                .toLowerCase();
+        const email = emailInput.value.trim().toLowerCase();
 
         if (email === "") {
-
-            showError(
-                emailInput,
-                "Email is required."
-            );
-
+            showError(emailInput, "Email is required.");
             return false;
         }
 
         if (email.length > EMAIL_MAX_LENGTH) {
-
             showError(
                 emailInput,
                 `Email must not exceed ${EMAIL_MAX_LENGTH} characters.`
             );
-
             return false;
         }
 
         if (!email.includes("@")) {
-
-            showError(
-                emailInput,
-                "Email must contain '@' symbol."
-            );
-
+            showError(emailInput, "Email must contain '@' symbol.");
             return false;
         }
 
-        const parts =
-            email.split("@");
+        const parts = email.split("@");
 
         if (parts.length !== 2) {
-
-            showError(
-                emailInput,
-                "Email can contain only one '@' symbol."
-            );
-
+            showError(emailInput, "Email can contain only one '@' symbol.");
             return false;
         }
 
@@ -752,78 +752,44 @@ document.addEventListener("DOMContentLoaded", () => {
         const domain = parts[1];
 
         if (username === "") {
-
-            showError(
-                emailInput,
-                "Enter characters before '@'."
-            );
-
+            showError(emailInput, "Enter characters before '@'.");
             return false;
         }
 
         if (domain === "") {
-
-            showError(
-                emailInput,
-                "Enter a domain after '@'."
-            );
-
+            showError(emailInput, "Enter a domain after '@'.");
             return false;
         }
 
         if (!domain.includes(".")) {
-
-            showError(
-                emailInput,
-                "Domain must contain a valid extension."
-            );
-
+            showError(emailInput, "Domain must contain a valid extension.");
             return false;
         }
 
         if (domain.startsWith(".")) {
-
-            showError(
-                emailInput,
-                "Domain cannot start with '.'."
-            );
-
+            showError(emailInput, "Domain cannot start with '.'.");
             return false;
         }
 
         if (domain.endsWith(".")) {
-
-            showError(
-                emailInput,
-                "Domain cannot end with '.'."
-            );
-
+            showError(emailInput, "Domain cannot end with '.'.");
             return false;
         }
 
         if (!basicEmailPattern.test(email)) {
-
-            showError(
-                emailInput,
-                "Please enter a valid email address."
-            );
-
+            showError(emailInput, "Please enter a valid email address.");
             return false;
         }
 
-        const isAllowedDomain =
-            allowedDomainEndings.some(
-                ending =>
-                    domain.endsWith(ending)
-            );
+        const isAllowedDomain = allowedDomainEndings.some(
+            ending => domain.endsWith(ending)
+        );
 
         if (!isAllowedDomain) {
-
             showError(
                 emailInput,
                 "Allowed domains: .com, .in, .co.in, .org, .org.in, .net, .edu, .edu.in, .ac.in."
             );
-
             return false;
         }
 
@@ -845,23 +811,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
 
-            const response =
-                await fetch(
-                    `/admission/check-email/?email=${encodeURIComponent(
-                        emailInput.value.trim()
-                    )}`
-                );
+            const response = await fetch(
+                `/admission/check-email/?email=${encodeURIComponent(
+                    emailInput.value.trim()
+                )}`
+            );
 
-            const data =
-                await response.json();
+            const data = await response.json();
 
             if (data.exists) {
-
-                showError(
-                    emailInput,
-                    "Email already exists."
-                );
-
+                showError(emailInput, "Email already exists.");
                 return false;
             }
 
@@ -873,27 +832,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
             console.error(err);
 
-            showError(
-                emailInput,
-                "Unable to verify email right now."
-            );
+            showError(emailInput, "Unable to verify email right now.");
 
             return false;
         }
     }
 
 
-    emailInput.addEventListener(
-        "input",
-        validateEmailFormat
-    );
+    emailInput.addEventListener("input", validateEmailFormat);
 
-    emailInput.addEventListener(
-        "blur",
-        async () => {
-            await checkDuplicateEmail();
-        }
-    );
+    emailInput.addEventListener("blur", async () => {
+        await checkDuplicateEmail();
+    });
 
 
     // ============================================================
@@ -902,26 +852,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function validatePhoneFormat() {
 
-        const phone =
-            getPhoneValue(phoneInput);
+        const phone = getPhoneValue(phoneInput);
 
         if (phone === "") {
-
-            showError(
-                phoneInput,
-                "Phone number is required."
-            );
-
+            showError(phoneInput, "Phone number is required.");
             return false;
         }
 
         if (!indianPhonePattern.test(phone)) {
-
             showError(
                 phoneInput,
                 "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9."
             );
-
             return false;
         }
 
@@ -941,26 +883,20 @@ document.addEventListener("DOMContentLoaded", () => {
             return false;
         }
 
-        const phone =
-            getPhoneValue(phoneInput);
+        const phone = getPhoneValue(phoneInput);
 
         try {
 
-            const response =
-                await fetch(
-                    `/admission/check-phone/?phone=${encodeURIComponent(
-                        phone
-                    )}`
-                );
+            const response = await fetch(
+                `/admission/check-phone/?phone=${encodeURIComponent(phone)}`
+            );
 
-            const data =
-                await response.json();
+            const data = await response.json();
 
             if (data.exists || data.guardian_exists) {
-                showError(phoneInput,"Phone number already exists.");
-
+                showError(phoneInput, "Phone number already exists.");
                 return false;
-        }
+            }
 
             clearError(phoneInput);
 
@@ -970,59 +906,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
             console.error(err);
 
-            showError(
-                phoneInput,
-                "Unable to verify phone number right now."
-            );
+            showError(phoneInput, "Unable to verify phone number right now.");
 
             return false;
         }
     }
 
 
-    phoneInput.addEventListener(
-        "input",
-        () => {
+    phoneInput.addEventListener("input", () => {
 
-            sanitizeIndianPhone(phoneInput);
+        sanitizeIndianPhone(phoneInput);
 
-            validatePhoneFormat();
+        validatePhoneFormat();
 
-            if (
-                guardianPhoneInput &&
-                guardianPhoneInput.value.trim() !== ""
-            ) {
-
-                validateGuardianPhoneFormat();
-            }
+        if (
+            guardianPhoneInput &&
+            guardianPhoneInput.value.trim() !== ""
+        ) {
+            validateGuardianPhoneFormat();
         }
-    );
+    });
 
 
-    phoneInput.addEventListener(
-        "focus",
-        () => {
-            validatePhoneFormat();
-        }
-    );
+    phoneInput.addEventListener("focus", () => {
+        validatePhoneFormat();
+    });
 
 
-    phoneInput.addEventListener(
-        "blur",
-        async () => {
-            await checkDuplicatePhone();
-        }
-    );
+    phoneInput.addEventListener("blur", async () => {
+        await checkDuplicatePhone();
+    });
 
 
-    attachPhoneKeyboardValidation(
-        phoneInput
-    );
+    attachPhoneKeyboardValidation(phoneInput);
 
-    attachPhonePasteValidation(
-        phoneInput,
-        validatePhoneFormat
-    );
+    attachPhonePasteValidation(phoneInput, validatePhoneFormat);
 
 
     // ============================================================
@@ -1031,52 +949,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function validateGuardianPhoneFormat() {
 
-        const phone =
-            getPhoneValue(
-                guardianPhoneInput
-            );
+        const phone = getPhoneValue(guardianPhoneInput);
 
-        const studentPhone =
-            getPhoneValue(
-                phoneInput
-            );
+        const studentPhone = getPhoneValue(phoneInput);
 
         if (phone === "") {
-
-            showError(
-                guardianPhoneInput,
-                "Guardian phone number is required."
-            );
-
+            showError(guardianPhoneInput, "Guardian phone number is required.");
             return false;
         }
 
         if (!indianPhonePattern.test(phone)) {
-
             showError(
                 guardianPhoneInput,
                 "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9."
             );
-
             return false;
         }
 
-        if (
-            phone === studentPhone &&
-            studentPhone !== ""
-        ) {
-
+        if (phone === studentPhone && studentPhone !== "") {
             showError(
                 guardianPhoneInput,
                 "Guardian phone number cannot be the same as the student's phone number."
             );
-
             return false;
         }
 
-        clearError(
-            guardianPhoneInput
-        );
+        clearError(guardianPhoneInput);
 
         return true;
     }
@@ -1092,32 +990,22 @@ document.addEventListener("DOMContentLoaded", () => {
             return false;
         }
 
-        const phone =
-            getPhoneValue(
-                guardianPhoneInput
-            );
+        const phone = getPhoneValue(guardianPhoneInput);
 
         try {
 
-            const response =
-                await fetch(
-                    `/admission/check-phone/?phone=${encodeURIComponent(
-                        phone
-                    )}`
-                );
+            const response = await fetch(
+                `/admission/check-phone/?phone=${encodeURIComponent(phone)}`
+            );
 
-            const data =
-                await response.json();
+            const data = await response.json();
 
             if (data.guardian_exists || data.exists) {
                 showError(guardianPhoneInput, "Guardian phone number already exists.");
-
                 return false;
-           }
+            }
 
-            clearError(
-                guardianPhoneInput
-            );
+            clearError(guardianPhoneInput);
 
             return true;
 
@@ -1135,43 +1023,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
-    guardianPhoneInput.addEventListener(
-        "input",
-        () => {
+    guardianPhoneInput.addEventListener("input", () => {
 
-            sanitizeIndianPhone(
-                guardianPhoneInput
-            );
+        sanitizeIndianPhone(guardianPhoneInput);
 
-            validateGuardianPhoneFormat();
-        }
-    );
+        validateGuardianPhoneFormat();
+    });
 
 
-    guardianPhoneInput.addEventListener(
-        "focus",
-        () => {
-            validateGuardianPhoneFormat();
-        }
-    );
+    guardianPhoneInput.addEventListener("focus", () => {
+        validateGuardianPhoneFormat();
+    });
 
 
-    guardianPhoneInput.addEventListener(
-        "blur",
-        async () => {
-            await checkDuplicateGuardianPhone();
-        }
-    );
+    guardianPhoneInput.addEventListener("blur", async () => {
+        await checkDuplicateGuardianPhone();
+    });
 
 
-    attachPhoneKeyboardValidation(
-        guardianPhoneInput
-    );
+    attachPhoneKeyboardValidation(guardianPhoneInput);
 
-    attachPhonePasteValidation(
-        guardianPhoneInput,
-        validateGuardianPhoneFormat
-    );
+    attachPhonePasteValidation(guardianPhoneInput, validateGuardianPhoneFormat);
 
 
     // ============================================================
@@ -1180,12 +1052,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const today = new Date();
 
-    today.setHours(
-        0,
-        0,
-        0,
-        0
-    );
+    today.setHours(0, 0, 0, 0);
 
 
     // ============================================================
@@ -1197,35 +1064,23 @@ document.addEventListener("DOMContentLoaded", () => {
         return (
             date.getFullYear() +
             "-" +
-            String(
-                date.getMonth() + 1
-            ).padStart(2, "0") +
+            String(date.getMonth() + 1).padStart(2, "0") +
             "-" +
-            String(
-                date.getDate()
-            ).padStart(2, "0")
+            String(date.getDate()).padStart(2, "0")
         );
     }
 
 
-    // ============================================================
-    // TODAY DATE
-    // ============================================================
-
-    const todayString =
-        formatDate(today);
+    const todayString = formatDate(today);
 
 
     // ============================================================
     // PREVIOUS ONE MONTH DATE
     // ============================================================
 
-    const previousMonthDate =
-        new Date(today);
+    const previousMonthDate = new Date(today);
 
-    previousMonthDate.setMonth(
-        previousMonthDate.getMonth() - 1
-    );
+    previousMonthDate.setMonth(previousMonthDate.getMonth() - 1);
 
     /*
         Example:
@@ -1233,18 +1088,14 @@ document.addEventListener("DOMContentLoaded", () => {
         Today = 20-Aug-2026
 
         Accepted:
-        20-Jul-2026
-        21-Jul-2026
-        ...
-        20-Aug-2026
+        20-Jul-2026 ... 20-Aug-2026
 
         Restricted:
         19-Jul-2026 and older
         21-Aug-2026 and future
     */
 
-    const minimumStartDate =
-        formatDate(previousMonthDate);
+    const minimumStartDate = formatDate(previousMonthDate);
 
 
     // ============================================================
@@ -1252,9 +1103,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ============================================================
 
     if (dobInput) {
-
-        dobInput.max =
-            todayString;
+        dobInput.max = todayString;
     }
 
 
@@ -1265,33 +1114,23 @@ document.addEventListener("DOMContentLoaded", () => {
     if (admissionDateInput) {
 
         // ONLY PREVIOUS 1 MONTH -> TODAY
-        admissionDateInput.min =
-            minimumStartDate;
+        admissionDateInput.min = minimumStartDate;
+        admissionDateInput.max = todayString;
 
-        admissionDateInput.max =
-            todayString;
-
-        // If existing value is outside allowed range,
-        // automatically reset it to today.
+        // If existing value is outside allowed range, reset it to today.
         if (
             admissionDateInput.value &&
             (
-                admissionDateInput.value <
-                minimumStartDate ||
-                admissionDateInput.value >
-                todayString
+                admissionDateInput.value < minimumStartDate ||
+                admissionDateInput.value > todayString
             )
         ) {
-
-            admissionDateInput.value =
-                todayString;
+            admissionDateInput.value = todayString;
         }
 
         // If empty, default to today
         if (!admissionDateInput.value) {
-
-            admissionDateInput.value =
-                todayString;
+            admissionDateInput.value = todayString;
         }
     }
 
@@ -1304,23 +1143,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!input) return;
 
-        input.addEventListener(
-            "click",
-            () => {
+        input.addEventListener("click", () => {
 
-                if (
-                    typeof input.showPicker ===
-                    "function"
-                ) {
+            if (typeof input.showPicker === "function") {
 
-                    try {
-                        input.showPicker();
-                    } catch (err) {
-                        // Browser may block showPicker
-                    }
+                try {
+                    input.showPicker();
+                } catch (err) {
+                    // Browser may block showPicker
                 }
             }
-        );
+        });
     }
 
 
@@ -1334,23 +1167,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function calculateAge(dob) {
 
-        let age =
-            today.getFullYear() -
-            dob.getFullYear();
+        let age = today.getFullYear() - dob.getFullYear();
 
-        const month =
-            today.getMonth() -
-            dob.getMonth();
+        const month = today.getMonth() - dob.getMonth();
 
         if (
             month < 0 ||
-            (
-                month === 0 &&
-                today.getDate() <
-                dob.getDate()
-            )
+            (month === 0 && today.getDate() < dob.getDate())
         ) {
-
             age--;
         }
 
@@ -1367,38 +1191,19 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!dobInput) return true;
 
         if (dobInput.value === "") {
-
-            showError(
-                dobInput,
-                "Date of birth is required."
-            );
-
+            showError(dobInput, "Date of birth is required.");
             return false;
         }
 
-        const dob =
-            new Date(
-                dobInput.value +
-                "T00:00:00"
-            );
+        const dob = new Date(dobInput.value + "T00:00:00");
 
         if (dob > today) {
-
-            showError(
-                dobInput,
-                "Date of birth cannot be in the future."
-            );
-
+            showError(dobInput, "Date of birth cannot be in the future.");
             return false;
         }
 
         if (calculateAge(dob) < 18) {
-
-            showError(
-                dobInput,
-                "Student must be at least 18 years old."
-            );
-
+            showError(dobInput, "Student must be at least 18 years old.");
             return false;
         }
 
@@ -1419,97 +1224,47 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (admissionDateInput.value === "") {
-
-            showError(
-                admissionDateInput,
-                "Admission date is required."
-            );
-
+            showError(admissionDateInput, "Admission date is required.");
             return false;
         }
 
-        const selectedDate =
-            new Date(
-                admissionDateInput.value +
-                "T00:00:00"
-            );
+        const selectedDate = new Date(admissionDateInput.value + "T00:00:00");
 
-        const minimumDate =
-            new Date(
-                minimumStartDate +
-                "T00:00:00"
-            );
+        const minimumDate = new Date(minimumStartDate + "T00:00:00");
 
-        const maximumDate =
-            new Date(
-                todayString +
-                "T00:00:00"
-            );
-
-
-        // --------------------------------------------------------
-        // FUTURE DATE
-        // --------------------------------------------------------
+        const maximumDate = new Date(todayString + "T00:00:00");
 
         if (selectedDate > maximumDate) {
-
             showError(
                 admissionDateInput,
                 "Admission date cannot be in the future."
             );
-
             return false;
         }
 
-
-        // --------------------------------------------------------
-        // OLDER THAN ONE MONTH
-        // --------------------------------------------------------
-
         if (selectedDate < minimumDate) {
-
             showError(
                 admissionDateInput,
                 "Admission date must be within the previous 1 month."
             );
-
             return false;
         }
 
-
-        clearError(
-            admissionDateInput
-        );
+        clearError(admissionDateInput);
 
         return true;
     }
 
 
     if (dobInput) {
-
-        dobInput.addEventListener(
-            "change",
-            validateDOB
-        );
-
-        dobInput.addEventListener(
-            "blur",
-            validateDOB
-        );
+        dobInput.addEventListener("change", validateDOB);
+        dobInput.addEventListener("blur", validateDOB);
     }
 
 
     if (admissionDateInput) {
-
-        admissionDateInput.addEventListener(
-            "change",
-            validateAdmissionDate
-        );
-
-        admissionDateInput.addEventListener(
-            "blur",
-            validateAdmissionDate
-        );
+        admissionDateInput.addEventListener("change", validateAdmissionDate);
+        admissionDateInput.addEventListener("blur", validateAdmissionDate);
     }
 
 
@@ -1521,15 +1276,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!genderInput) return true;
 
-        if (
-            genderInput.value.trim() === ""
-        ) {
-
-            showError(
-                genderInput,
-                "Please select a gender."
-            );
-
+        if (genderInput.value.trim() === "") {
+            showError(genderInput, "Please select a gender.");
             return false;
         }
 
@@ -1547,15 +1295,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!addressInput) return true;
 
-        if (
-            addressInput.value.trim() === ""
-        ) {
-
-            showError(
-                addressInput,
-                "Address is required."
-            );
-
+        if (addressInput.value.trim() === "") {
+            showError(addressInput, "Address is required.");
             return false;
         }
 
@@ -1574,12 +1315,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!courseInput) return true;
 
         if (courseInput.value === "") {
-
-            showError(
-                courseInput,
-                "Please select a course."
-            );
-
+            showError(courseInput, "Please select a course.");
             return false;
         }
 
@@ -1598,12 +1334,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!batchInput) return true;
 
         if (batchInput.value === "") {
-
-            showError(
-                batchInput,
-                "Please select a batch."
-            );
-
+            showError(batchInput, "Please select a batch.");
             return false;
         }
 
@@ -1614,58 +1345,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     if (genderInput) {
-
-        genderInput.addEventListener(
-            "change",
-            validateGender
-        );
-
-        genderInput.addEventListener(
-            "blur",
-            validateGender
-        );
+        genderInput.addEventListener("change", validateGender);
+        genderInput.addEventListener("blur", validateGender);
     }
 
 
     if (addressInput) {
-
-        addressInput.addEventListener(
-            "input",
-            validateAddress
-        );
-
-        addressInput.addEventListener(
-            "blur",
-            validateAddress
-        );
+        addressInput.addEventListener("input", validateAddress);
+        addressInput.addEventListener("blur", validateAddress);
     }
 
 
     if (courseInput) {
-
-        courseInput.addEventListener(
-            "change",
-            validateCourse
-        );
-
-        courseInput.addEventListener(
-            "blur",
-            validateCourse
-        );
+        courseInput.addEventListener("change", validateCourse);
+        courseInput.addEventListener("blur", validateCourse);
     }
 
 
     if (batchInput) {
-
-        batchInput.addEventListener(
-            "change",
-            validateBatch
-        );
-
-        batchInput.addEventListener(
-            "blur",
-            validateBatch
-        );
+        batchInput.addEventListener("change", validateBatch);
+        batchInput.addEventListener("blur", validateBatch);
     }
 
 
@@ -1679,16 +1378,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearError(photoInput);
 
-        if (
-            !photoInput.files ||
-            photoInput.files.length === 0
-        ) {
-
+        if (!photoInput.files || photoInput.files.length === 0) {
             return true;
         }
 
-        const file =
-            photoInput.files[0];
+        const file = photoInput.files[0];
 
         const allowed = [
             "image/jpeg",
@@ -1696,29 +1390,15 @@ document.addEventListener("DOMContentLoaded", () => {
             "image/png"
         ];
 
-
         if (!allowed.includes(file.type)) {
-
-            showError(
-                photoInput,
-                "Only JPG, JPEG and PNG are allowed."
-            );
-
+            showError(photoInput, "Only JPG, JPEG and PNG are allowed.");
             photoInput.value = "";
-
             return false;
         }
 
-
         if (file.size > MAX_PHOTO_SIZE) {
-
-            showError(
-                photoInput,
-                "Photo must be below 2MB."
-            );
-
+            showError(photoInput, "Photo must be below 2MB.");
             photoInput.value = "";
-
             return false;
         }
 
@@ -1739,26 +1419,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearError(input);
 
-        if (
-            !input.files ||
-            input.files.length === 0
-        ) {
+        if (!input.files || input.files.length === 0) {
 
-            progressBar.style.width =
-                "0%";
-
-            progressText.textContent =
-                "No file selected";
-
-            removeBtn.style.display =
-                "none";
+            progressBar.style.width = "0%";
+            progressText.textContent = "No file selected";
+            removeBtn.style.display = "none";
 
             return;
         }
 
-
-        const file =
-            input.files[0];
+        const file = input.files[0];
 
         const allowed = [
             "image/jpeg",
@@ -1766,59 +1436,35 @@ document.addEventListener("DOMContentLoaded", () => {
             "image/png"
         ];
 
-
         if (!allowed.includes(file.type)) {
 
-            showError(
-                input,
-                "Only JPG, JPEG and PNG are allowed."
-            );
+            showError(input, "Only JPG, JPEG and PNG are allowed.");
 
             input.value = "";
 
-            progressBar.style.width =
-                "0%";
-
-            progressText.textContent =
-                "No file selected";
-
-            removeBtn.style.display =
-                "none";
+            progressBar.style.width = "0%";
+            progressText.textContent = "No file selected";
+            removeBtn.style.display = "none";
 
             return;
         }
-
 
         if (file.size > MAX_PHOTO_SIZE) {
 
-            showError(
-                input,
-                "Photo must be below 2MB."
-            );
+            showError(input, "Photo must be below 2MB.");
 
             input.value = "";
 
-            progressBar.style.width =
-                "0%";
-
-            progressText.textContent =
-                "No file selected";
-
-            removeBtn.style.display =
-                "none";
+            progressBar.style.width = "0%";
+            progressText.textContent = "No file selected";
+            removeBtn.style.display = "none";
 
             return;
         }
 
-
-        progressBar.style.width =
-            "100%";
-
-        progressText.textContent =
-            file.name;
-
-        removeBtn.style.display =
-            "flex";
+        progressBar.style.width = "100%";
+        progressText.textContent = file.name;
+        removeBtn.style.display = "flex";
     }
 
 
@@ -1826,12 +1472,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // DOCUMENT DATA TRANSFER
     // ============================================================
 
-    let idProofFiles =
-        new DataTransfer();
+    let idProofFiles = new DataTransfer();
 
-    let certificateFiles =
-        new DataTransfer();
-
+    let certificateFiles = new DataTransfer();
 
     const allowedExtensions = [
         "pdf",
@@ -1846,11 +1489,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function isAllowedDocument(file) {
 
-        const ext =
-            file.name
-                .split(".")
-                .pop()
-                .toLowerCase();
+        const ext = file.name.split(".").pop().toLowerCase();
 
         return allowedExtensions.includes(ext);
     }
@@ -1867,30 +1506,19 @@ document.addEventListener("DOMContentLoaded", () => {
         removeBtn
     ) {
 
-        const fileCount =
-            store.files.length;
+        const fileCount = store.files.length;
 
         if (fileCount > 0) {
 
-            removeBtn.style.display =
-                "flex";
-
-            progressBar.style.width =
-                "100%";
-
-            progressText.textContent =
-                `${fileCount} file(s) selected`;
+            removeBtn.style.display = "flex";
+            progressBar.style.width = "100%";
+            progressText.textContent = `${fileCount} file(s) selected`;
 
         } else {
 
-            removeBtn.style.display =
-                "none";
-
-            progressBar.style.width =
-                "0%";
-
-            progressText.textContent =
-                "No file selected";
+            removeBtn.style.display = "none";
+            progressBar.style.width = "0%";
+            progressText.textContent = "No file selected";
         }
     }
 
@@ -1907,95 +1535,47 @@ document.addEventListener("DOMContentLoaded", () => {
         removeBtn
     ) {
 
-        if (
-            !input.files ||
-            input.files.length === 0
-        ) {
+        if (!input.files || input.files.length === 0) {
 
-            input.files =
-                store.files;
+            input.files = store.files;
 
-            updateDocumentUI(
-                store,
-                progressBar,
-                progressText,
-                removeBtn
-            );
+            updateDocumentUI(store, progressBar, progressText, removeBtn);
 
             return;
         }
 
+        let hasInvalidFile = false;
 
-        let hasInvalidFile =
-            false;
+        Array.from(input.files).forEach(file => {
 
+            if (!isAllowedDocument(file)) {
+                hasInvalidFile = true;
+                return;
+            }
 
-        Array.from(input.files)
-            .forEach(file => {
+            if (file.size > MAX_FILE_SIZE) {
+                return;
+            }
 
-                if (!isAllowedDocument(file)) {
+            const exists = Array.from(store.files).some(existingFile =>
+                existingFile.name === file.name &&
+                existingFile.size === file.size &&
+                existingFile.lastModified === file.lastModified
+            );
 
-                    hasInvalidFile =
-                        true;
+            if (!exists) {
+                store.items.add(file);
+            }
+        });
 
-                    return;
-                }
+        input.files = store.files;
 
-
-                if (
-                    file.size >
-                    MAX_FILE_SIZE
-                ) {
-
-                    return;
-                }
-
-
-                const exists =
-                    Array.from(
-                        store.files
-                    ).some(existingFile =>
-
-                        existingFile.name ===
-                            file.name &&
-
-                        existingFile.size ===
-                            file.size &&
-
-                        existingFile.lastModified ===
-                            file.lastModified
-                    );
-
-
-                if (!exists) {
-
-                    store.items.add(file);
-                }
-            });
-
-
-        input.files =
-            store.files;
-
-
-        updateDocumentUI(
-            store,
-            progressBar,
-            progressText,
-            removeBtn
-        );
-
+        updateDocumentUI(store, progressBar, progressText, removeBtn);
 
         if (hasInvalidFile) {
-
-            showError(
-                input,
-                "Only PDF, DOC, and DOCX files are allowed."
-            );
-
+            showError(input, "Only PDF, DOC, and DOCX files are allowed.");
             return;
         }
-
 
         clearError(input);
     }
@@ -2005,53 +1585,27 @@ document.addEventListener("DOMContentLoaded", () => {
     // DOCUMENT VALIDATION
     // ============================================================
 
-    function validateDocument(
-        input,
-        store
-    ) {
+    function validateDocument(input, store) {
 
         if (!input) return true;
 
-        const invalidFile =
-            Array.from(
-                store.files
-            ).find(
-                file =>
-                    !isAllowedDocument(file)
-            );
-
+        const invalidFile = Array.from(store.files).find(
+            file => !isAllowedDocument(file)
+        );
 
         if (invalidFile) {
-
-            showError(
-                input,
-                "Only PDF, DOC, and DOCX files are allowed."
-            );
-
+            showError(input, "Only PDF, DOC, and DOCX files are allowed.");
             return false;
         }
 
-
-        const oversizedFile =
-            Array.from(
-                store.files
-            ).find(
-                file =>
-                    file.size >
-                    MAX_FILE_SIZE
-            );
-
+        const oversizedFile = Array.from(store.files).find(
+            file => file.size > MAX_FILE_SIZE
+        );
 
         if (oversizedFile) {
-
-            showError(
-                input,
-                "Each file must be less than 5 MB."
-            );
-
+            showError(input, "Each file must be less than 5 MB.");
             return false;
         }
-
 
         clearError(input);
 
@@ -2070,18 +1624,15 @@ document.addEventListener("DOMContentLoaded", () => {
         removePhotoBtn
     ) {
 
-        photoInput.addEventListener(
-            "change",
-            () => {
+        photoInput.addEventListener("change", () => {
 
-                handleSingleFileChange(
-                    photoInput,
-                    photoProgressBar,
-                    photoProgressText,
-                    removePhotoBtn
-                );
-            }
-        );
+            handleSingleFileChange(
+                photoInput,
+                photoProgressBar,
+                photoProgressText,
+                removePhotoBtn
+            );
+        });
     }
 
 
@@ -2096,19 +1647,16 @@ document.addEventListener("DOMContentLoaded", () => {
         removeIdProofBtn
     ) {
 
-        idProofInput.addEventListener(
-            "change",
-            () => {
+        idProofInput.addEventListener("change", () => {
 
-                handleMultipleFileChange(
-                    idProofInput,
-                    idProofFiles,
-                    idProofProgressBar,
-                    idProofProgressText,
-                    removeIdProofBtn
-                );
-            }
-        );
+            handleMultipleFileChange(
+                idProofInput,
+                idProofFiles,
+                idProofProgressBar,
+                idProofProgressText,
+                removeIdProofBtn
+            );
+        });
     }
 
 
@@ -2123,19 +1671,16 @@ document.addEventListener("DOMContentLoaded", () => {
         removeCertificateBtn
     ) {
 
-        certificateInput.addEventListener(
-            "change",
-            () => {
+        certificateInput.addEventListener("change", () => {
 
-                handleMultipleFileChange(
-                    certificateInput,
-                    certificateFiles,
-                    certificateProgressBar,
-                    certificateProgressText,
-                    removeCertificateBtn
-                );
-            }
-        );
+            handleMultipleFileChange(
+                certificateInput,
+                certificateFiles,
+                certificateProgressBar,
+                certificateProgressText,
+                removeCertificateBtn
+            );
+        });
     }
 
 
@@ -2145,24 +1690,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (removePhotoBtn) {
 
-        removePhotoBtn.addEventListener(
-            "click",
-            () => {
+        removePhotoBtn.addEventListener("click", () => {
 
-                photoInput.value = "";
+            photoInput.value = "";
 
-                photoProgressBar.style.width =
-                    "0%";
+            photoProgressBar.style.width = "0%";
 
-                photoProgressText.textContent =
-                    "No file selected";
+            photoProgressText.textContent = "No file selected";
 
-                removePhotoBtn.style.display =
-                    "none";
+            removePhotoBtn.style.display = "none";
 
-                clearError(photoInput);
-            }
-        );
+            clearError(photoInput);
+        });
     }
 
 
@@ -2172,30 +1711,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (removeIdProofBtn) {
 
-        removeIdProofBtn.addEventListener(
-            "click",
-            () => {
+        removeIdProofBtn.addEventListener("click", () => {
 
-                idProofFiles =
-                    new DataTransfer();
+            idProofFiles = new DataTransfer();
 
-                idProofInput.value = "";
+            idProofInput.value = "";
 
-                idProofInput.files =
-                    idProofFiles.files;
+            idProofInput.files = idProofFiles.files;
 
-                updateDocumentUI(
-                    idProofFiles,
-                    idProofProgressBar,
-                    idProofProgressText,
-                    removeIdProofBtn
-                );
+            updateDocumentUI(
+                idProofFiles,
+                idProofProgressBar,
+                idProofProgressText,
+                removeIdProofBtn
+            );
 
-                clearError(
-                    idProofInput
-                );
-            }
-        );
+            clearError(idProofInput);
+        });
     }
 
 
@@ -2205,31 +1737,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (removeCertificateBtn) {
 
-        removeCertificateBtn.addEventListener(
-            "click",
-            () => {
+        removeCertificateBtn.addEventListener("click", () => {
 
-                certificateFiles =
-                    new DataTransfer();
+            certificateFiles = new DataTransfer();
 
-                certificateInput.value =
-                    "";
+            certificateInput.value = "";
 
-                certificateInput.files =
-                    certificateFiles.files;
+            certificateInput.files = certificateFiles.files;
 
-                updateDocumentUI(
-                    certificateFiles,
-                    certificateProgressBar,
-                    certificateProgressText,
-                    removeCertificateBtn
-                );
+            updateDocumentUI(
+                certificateFiles,
+                certificateProgressBar,
+                certificateProgressText,
+                removeCertificateBtn
+            );
 
-                clearError(
-                    certificateInput
-                );
-            }
-        );
+            clearError(certificateInput);
+        });
     }
 
 
@@ -2239,50 +1763,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const fieldNameToInput = {
 
-        first_name:
-            firstNameInput,
+        first_name: firstNameInput,
 
-        last_name:
-            lastNameInput,
+        last_name: lastNameInput,
 
-        email:
-            emailInput,
+        email: emailInput,
 
-        phone_no:
-            phoneInput,
+        phone_no: phoneInput,
 
-        dob:
-            dobInput,
+        dob: dobInput,
 
-        gender:
-            genderInput,
+        gender: genderInput,
 
-        guardian_name:
-            guardianNameInput,
+        guardian_name: guardianNameInput,
 
-        guardian_phone_no:
-            guardianPhoneInput,
+        guardian_phone_no: guardianPhoneInput,
 
-        address:
-            addressInput,
+        educational_qualification: educationalQualificationInput,
 
-        photo:
-            photoInput,
+        address: addressInput,
 
-        course_name:
-            courseInput,
+        photo: photoInput,
 
-        batch:
-            batchInput,
+        course_name: courseInput,
 
-        start_date:
-            admissionDateInput,
+        batch: batchInput,
 
-        id_proof:
-            idProofInput,
+        start_date: admissionDateInput,
 
-        certificate:
-            certificateInput
+        id_proof: idProofInput,
+
+        certificate: certificateInput
     };
 
 
@@ -2294,44 +1805,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!errors) return;
 
-        Object.keys(errors)
-            .forEach(fieldName => {
+        Object.keys(errors).forEach(fieldName => {
 
-                const input =
-                    fieldNameToInput[fieldName];
+            const input = fieldNameToInput[fieldName];
 
-                if (!input) return;
+            if (!input) return;
 
-                const raw =
-                    errors[fieldName];
+            const raw = errors[fieldName];
 
-                let message;
+            let message;
 
-                if (Array.isArray(raw)) {
+            if (Array.isArray(raw)) {
 
-                    message =
-                        raw[0];
+                // Django get_json_data() -> [{message, code}, ...]
+                const first = raw[0];
 
-                } else if (
-                    typeof raw === "object" &&
-                    raw !== null
-                ) {
+                message =
+                    first && typeof first === "object" && first.message
+                        ? first.message
+                        : first;
 
-                    message =
-                        JSON.stringify(raw);
+            } else if (typeof raw === "object" && raw !== null) {
 
-                } else {
+                message = JSON.stringify(raw);
 
-                    message =
-                        raw;
-                }
+            } else {
 
+                message = raw;
+            }
 
-                showError(
-                    input,
-                    message
-                );
-            });
+            showError(input, message);
+        });
     }
 
 
@@ -2342,427 +1846,261 @@ document.addEventListener("DOMContentLoaded", () => {
     let isSubmitting = false;
 
 
-    form.addEventListener(
-        "submit",
-        async function (e) {
+    form.addEventListener("submit", async function (e) {
 
-            e.preventDefault();
+        e.preventDefault();
 
+        if (isSubmitting) {
+            return;
+        }
 
-            if (isSubmitting) {
-                return;
-            }
+        // ====================================================
+        // NORMALIZE PHONE VALUES
+        // ====================================================
 
+        sanitizeIndianPhone(phoneInput);
 
-            // ====================================================
-            // NORMALIZE PHONE VALUES
-            // ====================================================
+        sanitizeIndianPhone(guardianPhoneInput);
 
-            sanitizeIndianPhone(
-                phoneInput
-            );
 
-            sanitizeIndianPhone(
-                guardianPhoneInput
-            );
+        // ====================================================
+        // CLEAR OLD ERRORS
+        // ====================================================
 
+        document.querySelectorAll(".error-input").forEach(input => {
+            input.classList.remove("error-input");
+        });
 
-            // ====================================================
-            // CLEAR OLD ERRORS
-            // ====================================================
+        document.querySelectorAll(".custom-error").forEach(error => {
+            error.textContent = "";
+        });
 
-            document
-                .querySelectorAll(".error-input")
-                .forEach(input => {
 
-                    input.classList.remove(
-                        "error-input"
-                    );
-                });
+        // ====================================================
+        // STEP 1 - SYNCHRONOUS VALIDATION
+        // ====================================================
 
+        let valid = true;
 
-            document
-                .querySelectorAll(".custom-error")
-                .forEach(error => {
+        if (!validateName(firstNameInput, "First Name")) {
+            valid = false;
+        }
 
-                    error.textContent = "";
-                });
+        if (!validateName(lastNameInput, "Last Name")) {
+            valid = false;
+        }
 
+        if (!validateName(guardianNameInput, "Guardian Name")) {
+            valid = false;
+        }
 
-            // ====================================================
-            // STEP 1 - SYNCHRONOUS VALIDATION
-            // ====================================================
+        // Educational Qualification (required, letters / space / "." / ",")
+        if (!validateQualification()) {
+            valid = false;
+        }
 
-            let valid = true;
+        if (!validateGender()) {
+            valid = false;
+        }
 
+        if (!validateAddress()) {
+            valid = false;
+        }
 
-            if (
-                !validateName(
-                    firstNameInput,
-                    "First Name"
-                )
-            ) {
+        if (!validateDOB()) {
+            valid = false;
+        }
 
-                valid = false;
-            }
+        // Start date accepts ONLY previous 1 month -> today
+        if (!validateAdmissionDate()) {
+            valid = false;
+        }
 
+        if (!validateCourse()) {
+            valid = false;
+        }
 
-            if (
-                !validateName(
-                    lastNameInput,
-                    "Last Name"
-                )
-            ) {
+        if (!validateBatch()) {
+            valid = false;
+        }
 
-                valid = false;
-            }
+        if (!validatePhoto()) {
+            valid = false;
+        }
 
+        if (!validateDocument(idProofInput, idProofFiles)) {
+            valid = false;
+        }
 
-            if (
-                !validateName(
-                    guardianNameInput,
-                    "Guardian Name"
-                )
-            ) {
+        if (!validateDocument(certificateInput, certificateFiles)) {
+            valid = false;
+        }
 
-                valid = false;
-            }
+        // EMAIL
+        if (!validateEmailFormat()) {
+            valid = false;
+        }
 
+        // STUDENT PHONE
+        if (!validatePhoneFormat()) {
+            valid = false;
+        }
 
-            if (!validateGender()) {
+        // GUARDIAN PHONE
+        if (!validateGuardianPhoneFormat()) {
+            valid = false;
+        }
 
-                valid = false;
-            }
 
+        // ====================================================
+        // FILE SIZE CHECK
+        // ====================================================
 
-            if (!validateAddress()) {
+        if (idProofInput) {
 
-                valid = false;
-            }
+            for (const file of idProofInput.files) {
 
+                if (file.size > MAX_FILE_SIZE) {
 
-            if (!validateDOB()) {
-
-                valid = false;
-            }
-
-
-            // IMPORTANT:
-            // Start date accepts ONLY
-            // previous 1 month -> today
-
-            if (
-                !validateAdmissionDate()
-            ) {
-
-                valid = false;
-            }
-
-
-            if (!validateCourse()) {
-
-                valid = false;
-            }
-
-
-            if (!validateBatch()) {
-
-                valid = false;
-            }
-
-
-            if (!validatePhoto()) {
-
-                valid = false;
-            }
-
-
-            if (
-                !validateDocument(
-                    idProofInput,
-                    idProofFiles
-                )
-            ) {
-
-                valid = false;
-            }
-
-
-            if (
-                !validateDocument(
-                    certificateInput,
-                    certificateFiles
-                )
-            ) {
-
-                valid = false;
-            }
-
-
-            // ====================================================
-            // EMAIL
-            // ====================================================
-
-            if (!validateEmailFormat()) {
-
-                valid = false;
-            }
-
-
-            // ====================================================
-            // STUDENT PHONE
-            // ====================================================
-
-            if (!validatePhoneFormat()) {
-
-                valid = false;
-            }
-
-
-            // ====================================================
-            // GUARDIAN PHONE
-            // ====================================================
-
-            if (
-                !validateGuardianPhoneFormat()
-            ) {
-
-                valid = false;
-            }
-
-
-            // ====================================================
-            // FILE SIZE CHECK
-            // ====================================================
-
-            if (idProofInput) {
-
-                for (
-                    const file of
-                    idProofInput.files
-                ) {
-
-                    if (
-                        file.size >
-                        MAX_FILE_SIZE
-                    ) {
-
-                        showError(
-                            idProofInput,
-                            "Each ID Proof file must be less than 5 MB."
-                        );
-
-                        valid = false;
-
-                        break;
-                    }
-                }
-            }
-
-
-            if (certificateInput) {
-
-                for (
-                    const file of
-                    certificateInput.files
-                ) {
-
-                    if (
-                        file.size >
-                        MAX_FILE_SIZE
-                    ) {
-
-                        showError(
-                            certificateInput,
-                            "Each Certificate file must be less than 5 MB."
-                        );
-
-                        valid = false;
-
-                        break;
-                    }
-                }
-            }
-
-
-            // ====================================================
-            // STOP IF SYNCHRONOUS VALIDATION FAILED
-            // ====================================================
-
-            if (!valid) {
-
-                scrollToFirstError();
-
-                return;
-            }
-
-
-            // ====================================================
-            // STEP 2 - ASYNC DUPLICATE CHECKS
-            // ====================================================
-
-            isSubmitting = true;
-
-
-            if (submitBtn) {
-
-                submitBtn.disabled =
-                    true;
-
-                submitBtn.dataset.originalText =
-                    submitBtn.innerHTML;
-
-                submitBtn.innerHTML =
-                    "Checking...";
-            }
-
-
-            const isEmailValid =
-                await checkDuplicateEmail();
-
-
-            const isPhoneValid =
-                await checkDuplicatePhone();
-
-
-            const isGuardianPhoneValid =
-                await checkDuplicateGuardianPhone();
-
-
-            // ====================================================
-            // DUPLICATE CHECK FAILED
-            // ====================================================
-
-            if (
-                !isEmailValid ||
-                !isPhoneValid ||
-                !isGuardianPhoneValid
-            ) {
-
-                isSubmitting = false;
-
-
-                if (submitBtn) {
-
-                    submitBtn.disabled =
-                        false;
-
-                    submitBtn.innerHTML =
-                        submitBtn.dataset.originalText;
-                }
-
-
-                // Automatically scroll to
-                // the first duplicate error.
-
-                scrollToFirstError();
-
-                return;
-            }
-
-
-            // ====================================================
-            // STEP 3 - AJAX SUBMIT
-            // ====================================================
-
-            if (submitBtn) {
-
-                submitBtn.innerHTML =
-                    '<i class="fas fa-spinner fa-spin"></i> Saving...';
-            }
-
-
-            try {
-
-                const formData =
-                    new FormData(form);
-
-
-                const response =
-                    await fetch(
-                        form.action,
-                        {
-                            method: "POST",
-
-                            body: formData,
-
-                            headers: {
-                                "X-Requested-With":
-                                    "XMLHttpRequest"
-                            }
-                        }
+                    showError(
+                        idProofInput,
+                        "Each ID Proof file must be less than 5 MB."
                     );
 
+                    valid = false;
 
-                const data =
-                    await response.json();
-
-
-                // =================================================
-                // SUCCESS
-                // =================================================
-
-                if (data.success) {
-
-                    window.location.href =
-                        data.redirect_url ||
-                        form.action;
-
-                    return;
+                    break;
                 }
-
-
-                // =================================================
-                // SERVER VALIDATION ERROR
-                // =================================================
-
-                showServerErrors(
-                    data.errors
-                );
-
-
-                isSubmitting = false;
-
-
-                if (submitBtn) {
-
-                    submitBtn.disabled =
-                        false;
-
-                    submitBtn.innerHTML =
-                        submitBtn.dataset.originalText;
-                }
-
-
-                // Automatically scroll to
-                // first server error
-
-                scrollToFirstError();
-
-
-            } catch (err) {
-
-                console.error(err);
-
-
-                isSubmitting = false;
-
-
-                if (submitBtn) {
-
-                    submitBtn.disabled =
-                        false;
-
-                    submitBtn.innerHTML =
-                        submitBtn.dataset.originalText;
-                }
-
-
-                alert(
-                    "Something went wrong while saving. Please try again."
-                );
             }
         }
-    );
+
+        if (certificateInput) {
+
+            for (const file of certificateInput.files) {
+
+                if (file.size > MAX_FILE_SIZE) {
+
+                    showError(
+                        certificateInput,
+                        "Each Certificate file must be less than 5 MB."
+                    );
+
+                    valid = false;
+
+                    break;
+                }
+            }
+        }
+
+
+        // ====================================================
+        // STOP IF SYNCHRONOUS VALIDATION FAILED
+        // ====================================================
+
+        if (!valid) {
+
+            scrollToFirstError();
+
+            return;
+        }
+
+
+        // ====================================================
+        // STEP 2 - ASYNC DUPLICATE CHECKS
+        // ====================================================
+
+        isSubmitting = true;
+
+        if (submitBtn) {
+
+            submitBtn.disabled = true;
+
+            submitBtn.dataset.originalText = submitBtn.innerHTML;
+
+            submitBtn.innerHTML = "Checking...";
+        }
+
+        const isEmailValid = await checkDuplicateEmail();
+
+        const isPhoneValid = await checkDuplicatePhone();
+
+        const isGuardianPhoneValid = await checkDuplicateGuardianPhone();
+
+
+        // DUPLICATE CHECK FAILED
+        if (!isEmailValid || !isPhoneValid || !isGuardianPhoneValid) {
+
+            isSubmitting = false;
+
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = submitBtn.dataset.originalText;
+            }
+
+            scrollToFirstError();
+
+            return;
+        }
+
+
+        // ====================================================
+        // STEP 3 - AJAX SUBMIT
+        // ====================================================
+
+        if (submitBtn) {
+            submitBtn.innerHTML =
+                '<i class="fas fa-spinner fa-spin"></i> Saving...';
+        }
+
+        try {
+
+            const formData = new FormData(form);
+
+            const response = await fetch(form.action, {
+                method: "POST",
+                body: formData,
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest"
+                }
+            });
+
+            const data = await response.json();
+
+            // SUCCESS
+            if (data.success) {
+
+                window.location.href = data.redirect_url || form.action;
+
+                return;
+            }
+
+            // SERVER VALIDATION ERROR
+            showServerErrors(data.errors);
+
+            isSubmitting = false;
+
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = submitBtn.dataset.originalText;
+            }
+
+            scrollToFirstError();
+
+        } catch (err) {
+
+            console.error(err);
+
+            isSubmitting = false;
+
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = submitBtn.dataset.originalText;
+            }
+
+            alert("Something went wrong while saving. Please try again.");
+        }
+    });
 
 });
+
+}

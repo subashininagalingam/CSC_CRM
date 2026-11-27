@@ -258,9 +258,9 @@ Student List
                 <button class="dots" onclick="toggleDropdown(this)">⋮</button>
 
                 <div class="dropdown-content">
-                    <a href="{% url 'view_student' student.id %}" class="view-link"><i class="fa-solid fa-eye"></i> View</a>
-                    <a href="{% url 'edit_student' student.id %}"><i class="fa-solid fa-edit"></i> Edit</a>
-                    <a href="{% url 'delete_student' student.id %}" onclick="confirmDelete(event, this.href)"><i class="fa-solid fa-trash"></i> Delete</a>
+                    <a href="{% url 'view_student' student.id %}?next={{ request.get_full_path|urlencode }}" class="view-link"><i class="fa-solid fa-eye"></i> View</a>
+                    <a href="{% url 'edit_student' student.id %}?next={{ request.get_full_path|urlencode }}"><i class="fa-solid fa-edit"></i> Edit</a>
+                    <a href="{% url 'delete_student' student.id %}?next={{ request.get_full_path|urlencode }}" onclick="confirmDelete(event, this.href)"><i class="fa-solid fa-trash"></i> Delete</a>
                 </div>
             </td>
             {% endif %}

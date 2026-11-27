@@ -27,6 +27,25 @@
     --csc-radius-md: 10px;
     --csc-radius-sm: 8px;
     --csc-shadow: 0 2px 10px rgba(30, 27, 75, 0.06);
+
+    /* lead status colours: same light colours as the Pipeline View */
+    --lp-new-color: #262170;
+    --lp-new-bg: #e9e8f7;
+
+    --lp-contacted-color: #f59e0b;
+    --lp-contacted-bg: #fef3c7;
+
+    --lp-interested-color: #8b5cf6;
+    --lp-interested-bg: #ede9fe;
+
+    --lp-demo-color: #06b6d4;
+    --lp-demo-bg: #cffafe;
+
+    --lp-enrolled-color: #16a34a;
+    --lp-enrolled-bg: #dcfce7;
+
+    --lp-lost-color: #ef4444;
+    --lp-lost-bg: #fee2e2;
 }
 
 .leads-page {
@@ -413,20 +432,151 @@
     background: var(--csc-bg);
 }
 
-.status-pill {
-    display: inline-block;
+/* ---- status pill: light colours (same as the Pipeline View) + leading dot ---- */
+.data-table .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     background: var(--csc-green-bg);
     color: var(--csc-green-text);
-    font-size: 12px;
-    font-weight: 600;
-    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.5;
+    padding: 3px 11px;
     border-radius: 20px;
+    border: none;
+    box-shadow: none;
+    letter-spacing: 0;
+}
+
+/* the dot takes the colour of the status text */
+.data-table .status-pill::before {
+    content: "";
+    display: inline-block;
+    position: static;
+    width: 6px;
+    height: 6px;
+    margin: 0;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.data-table .status-pill::after {
+    content: none;
+    display: none;
+}
+
+.data-table .status-pill.lead-pill-new {
+    background: var(--lp-new-bg);
+    color: var(--lp-new-color);
+}
+
+.data-table .status-pill.lead-pill-contacted {
+    background: var(--lp-contacted-bg);
+    color: var(--lp-contacted-color);
+}
+
+.data-table .status-pill.lead-pill-interested {
+    background: var(--lp-interested-bg);
+    color: var(--lp-interested-color);
+}
+
+.data-table .status-pill.lead-pill-demo_scheduled {
+    background: var(--lp-demo-bg);
+    color: var(--lp-demo-color);
+}
+
+.data-table .status-pill.lead-pill-enrolled {
+    background: var(--lp-enrolled-bg);
+    color: var(--lp-enrolled-color);
+}
+
+.data-table .status-pill.lead-pill-lost {
+    background: var(--lp-lost-bg);
+    color: var(--lp-lost-color);
 }
 
 .empty-message {
     text-align: center;
     color: var(--csc-text-muted);
     padding: 30px 0;
+}
+
+/* =========================================================
+   LOCKED FIELDS (Sales Exec limited edit)
+   Only follow-up date + status stay editable, the rest is
+   shown prefilled and locked.
+   ========================================================= */
+
+/* banner above the form */
+.locked-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 20px;
+    padding: 11px 14px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: var(--csc-radius-sm);
+    color: #9a3412;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.locked-note i {
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+/* locked inputs / selects / textarea */
+.lead-form .form-group input:disabled,
+.lead-form .form-group select:disabled,
+.lead-form .form-group textarea:disabled {
+    background-color: #f3f4f6;
+    color: #6b7280;
+    -webkit-text-fill-color: #6b7280;   /* keeps the text readable in Chrome / Safari */
+    opacity: 1;                         /* browsers fade disabled fields by default */
+    border: 1px dashed #d1d5db;
+    box-shadow: none;
+    cursor: not-allowed;
+
+    /* lock icon on the right */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='11' width='18' height='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 14px 14px;
+}
+
+/* textarea: lock icon at the top right */
+.lead-form .form-group textarea:disabled {
+    background-position: right 14px top 14px;
+}
+
+/* date field: the lock icon replaces the calendar icon on the right */
+.lead-form .input-wrapper:has(input:disabled) i:last-child:not(:first-child) {
+    display: none;
+}
+
+.lead-form .form-group input[type="date"]:disabled::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+/* left icons of locked fields turn grey too */
+.lead-form .input-wrapper:has(:disabled) i:first-child {
+    color: #b8bbc9;
+}
+
+/* labels of locked fields look muted */
+.lead-form .form-group:has(:disabled) .form-label {
+    color: var(--csc-text-muted);
+}
+
+/* the two editable fields get a soft highlight */
+.lead-form.limited-edit .form-group input:not(:disabled),
+.lead-form.limited-edit .form-group select:not(:disabled) {
+    border-color: var(--csc-navy);
+    box-shadow: 0 0 0 3px rgba(30, 27, 75, 0.08);
 }
 
 /* =========================================================

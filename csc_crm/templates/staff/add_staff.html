@@ -345,25 +345,6 @@
                 </div>
             </fieldset>
 
-            <!-- ================== PERFORMANCE SECTION ================= -->
-            <fieldset class="staff-mgmt-form-section" id="monthlyTargetGroup">
-                <legend class="section-title">
-                    <span class="section-bar"></span>
-                    <i class="fa-solid fa-chart-line"></i>
-                    Performance
-                </legend>
-
-                <div class="form-row three-columns">
-                    <div class="form-group">
-                        <label for="monthly_target" class="form-label">Monthly Target (&#8377;) <span class="required">*</span></label>
-                        <div class="input-wrapper">
-                            {{ form.monthly_target }}
-                        </div>
-                        <span class="form-error" id="monthlyTargetError"></span>
-                    </div>
-                </div>
-            </fieldset>
-
             <!-- ============================= FORM ACTIONS =============================== -->
             <div class="form-actions">
                 <a href="{% url 'staff_management' %}" class="btn btn-cancel">

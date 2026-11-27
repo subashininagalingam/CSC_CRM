@@ -120,6 +120,9 @@ class Staff(models.Model):
     emergency_contact_phone = models.CharField(max_length=10, blank=True, null=True, validators=[validate_indian_mobile])
 
     #password
+    # Encrypted copy of the login password so Admin / Manager can view it on the
+    # Edit Staff page (see password_vault.py).  Never shown anywhere else.
+    password_copy = models.TextField(blank=True, default='', editable=False)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='staff_profile', null=True, blank=True)
 
     # Skills stored as JSON string e.g. [{"name":"Python"}]
@@ -152,6 +155,12 @@ class Staff(models.Model):
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.employee_id})"
     
+    @property
+    def current_password(self):
+        """Readable login password (decrypted) for the Edit Staff page; '' if none saved."""
+        from .password_vault import decrypt_password
+        return decrypt_password(self.password_copy)
+
     def full_name(self):
         """Return Full Name"""
         return f"{self.first_name} {self.last_name}"

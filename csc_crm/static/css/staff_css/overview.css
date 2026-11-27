@@ -1,4 +1,3 @@
-
 :root {
     --primary: #262170;
     --primary-dark: #1b1757;
@@ -978,21 +977,31 @@
 
 .over-target-flex {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 15px;
+    grid-auto-flow: column;          /* 3 or 4 boxes, always in one row */
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
     margin-bottom: 18px;
+}
+
+.over-target-flex > div {
+    background: #fafbfe;
+    border: 1px solid #eef0f5;
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
 }
 
 .over-target-flex p {
     font-size: 11px;
     color: #9ca3af;
-    margin-bottom: 5px;
+    margin: 0 0 5px;
 }
 
 .over-target-flex h3 {
     font-size: 18px;
     color: #1d2d63;
     font-weight: 700;
+    margin: 0;
 }
 
 .over-progress {
@@ -1003,16 +1012,10 @@
     overflow: hidden;
 }
 
-.over-chart-z1{
-    text-align: start;
-}
-
-.over-chart-z2{
-    text-align: center;
-}
-
+.over-chart-z1,
+.over-chart-z2,
 .over-chart-z3{
-    text-align: end;
+    text-align: center;
 }
 .over-progress-bar {
     height: 85%;
@@ -1049,14 +1052,12 @@
     .over-performance-grid {
         grid-template-columns: 1fr;
     }
-    .over-target-flex {
-        grid-template-columns: repeat(3, 1fr);
-    }
 }
 
 @media (max-width: 768px) {
     .over-target-flex {
-        grid-template-columns: 1fr;
+        grid-auto-flow: row;          /* mobile: 2 per row */
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .over-chart {
         padding: 12px;

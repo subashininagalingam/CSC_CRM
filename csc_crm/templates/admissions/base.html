@@ -95,6 +95,12 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
        class="{% if request.resolver_match.url_name == 'student' %}active{% endif %}">
         Student Register
     </a>
+{% elif request.resolver_match.url_name == "course_list" %}
+
+    <a href="{% url 'course_list' %}"
+       class="{% if request.resolver_match.url_name == 'course_list' %}active{% endif %}">
+        Course List
+    </a>
 
 {% else %}
 

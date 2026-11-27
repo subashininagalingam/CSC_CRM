@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import *
+from . import sales_target_views
 
 app_name = 'leads'
 
@@ -27,4 +28,9 @@ urlpatterns = [
     path('target/<int:pk>/delete/', lead_capture_target_delete, name='lead_capture_target_delete'),
     path('target/<int:pk>/progress/', lead_capture_target_progress, name='lead_capture_target_progress'),
     path('lead-capture-target/my-target/',my_lead_capture_target, name='my_lead_capture_target'),
+    path('sales-target/', sales_target_views.sales_target_list, name='sales_target'),
+    path('sales-target/assign/', sales_target_views.sales_target_assign, name='sales_target_assign'),
+    path('sales-target/<int:pk>/update/', sales_target_views.sales_target_update, name='sales_target_update'),
+    path('sales-target/<int:pk>/delete/', sales_target_views.sales_target_delete, name='sales_target_delete'),
+    path('my-sales-target/', sales_target_views.my_sales_target, name='my_sales_target'),
 ]

@@ -8,9 +8,13 @@ which groups may do what. Role names are compared lower-case, so
 Groups:
     admin           Admin, Manager (and Django superuser)
     hr              HR                 -> view only
-    sales_lead      Sales Lead         -> full leads access, no target page
-    sales_exec      Sales Exec         -> own leads: view, follow-up, call logs
-                                          (no lead create / edit / delete)
+    sales_lead      Sales Lead         -> full leads access, assigns Enrollment
+                                          Targets to Sales Exec, sees the Sales
+                                          Exec team targets + own "My Enrollment Target"
+    sales_exec      Sales Exec         -> own leads: view, follow-up, call logs,
+                                          edit ONLY next follow-up date + status
+                                          (no lead create / full edit / delete),
+                                          sees only "My Enrollment Target"
     marketing_lead  Marketing Lead     -> Lead Capture Target page
     marketing_emp   Marketing members  -> update progress of own target
 """
@@ -56,8 +60,12 @@ PERMISSIONS = {
     # ---- leads ----
     'lead_view':   {'admin', 'hr', 'sales_lead', 'sales_exec'},
     'lead_create': {'admin', 'sales_lead'},
-    'lead_edit':   {'admin', 'sales_lead'},
+    'lead_edit':   {'admin', 'sales_lead'},          # full edit (all fields)
     'lead_delete': {'admin', 'sales_lead'},
+
+    # opens the edit page. Groups that are in lead_edit get every field,
+    # the others (sales_exec) get ONLY next follow-up date + status.
+    'lead_update': {'admin', 'sales_lead', 'sales_exec'},
 
     # ---- follow-ups and call logs ----
     # sales_exec can change these, but only for their own leads
@@ -70,7 +78,40 @@ PERMISSIONS = {
     'target_page':     {'admin', 'hr', 'marketing_lead', 'marketing_emp'},
     'target_manage':   {'admin', 'marketing_lead'},
     'target_progress': {'marketing_lead', 'marketing_emp'},
+
+    # ---- enrollment target (sales team) ----
+    # Team page: admin / hr see every target, sales_lead sees the Sales Exec
+    # targets. sales_exec is only here so they can be redirected to their own page.
+    'sales_target_page':   {'admin', 'hr', 'sales_lead', 'sales_exec'},
+    'sales_target_manage': {'admin', 'sales_lead'},
+
+    # "My Enrollment Target": own target only
+    'my_sales_target_page': {'sales_lead', 'sales_exec'},
 }
+
+
+# Lead Capture Target can be assigned ONLY TO these roles (lower-case)
+LEAD_TARGET_ASSIGNEE_ROLES = {'marketing lead', 'digital marketing'}
+
+
+def lead_target_assignees(queryset, user):
+    """
+    Staff who can receive a Lead Capture Target: active Marketing Lead /
+    Digital Marketing staff, except the person who is assigning.
+    Role names are compared the same way as ROLE_GROUPS.
+    """
+    queryset = queryset.filter(status='active')
+
+    allowed_ids = [
+        pk for pk, role in queryset.values_list('pk', 'role__role_name')
+        if _norm(role) in LEAD_TARGET_ASSIGNEE_ROLES
+    ]
+
+    own_staff = getattr(user, 'staff_profile', None)
+    if own_staff:
+        allowed_ids = [pk for pk in allowed_ids if pk != own_staff.pk]
+
+    return queryset.filter(pk__in=allowed_ids).order_by('first_name', 'last_name')
 
 
 def group_of_user(user):
@@ -168,7 +209,12 @@ def ui_flags(request):
     return {
         'can_create_lead': group in PERMISSIONS['lead_create'],
         'can_edit_lead': group in PERMISSIONS['lead_edit'],
+        'can_update_lead': group in PERMISSIONS['lead_update'],
         'can_delete_lead': group in PERMISSIONS['lead_delete'],
         'can_manage_followup': group in PERMISSIONS['followup'],
         'can_log_call': group in PERMISSIONS['call_write'],
+
+        # enrollment target tabs
+        'can_view_team_targets': group in {'admin', 'hr', 'sales_lead'},
+        'can_view_my_target': group in PERMISSIONS['my_sales_target_page'],
     }

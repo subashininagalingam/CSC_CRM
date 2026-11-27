@@ -1,0 +1,99 @@
+<tr>
+    <!-- PERIOD -->
+    <td>
+        <div class="cell-metric" style="white-space:nowrap;">
+            <i class="fa-regular fa-calendar"></i>
+            <span> {{ target.start_date|date:"d M" }} &ndash; {{ target.end_date|date:"d M Y" }} </span>
+            {% if is_current %}
+            <span style="margin-left:6px;padding:2px 8px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:600;">Current</span>
+            {% endif %}
+        </div>
+    </td>
+
+    <!-- ASSIGNED LEADS -->
+    <td>
+        <div class="cell-metric" style="white-space:nowrap;">
+            <i class="fa-solid fa-address-card"></i>
+            <span> {{ target.assigned_total }} lead{{ target.assigned_total|pluralize }} </span>
+        </div>
+    </td>
+
+    <!-- ENROLLED -->
+    <td>
+        <div class="cell-metric" style="white-space:nowrap;">
+            <i class="fa-solid fa-user-graduate"></i>
+            <span> {{ target.enrolled_total }} </span>
+            {% if target.extra_enrolled %}
+            <span title="Enrolled above the required count"
+                  style="margin-left:6px;font-size:12px;font-weight:600;color:#15803d;">+{{ target.extra_enrolled }} extra</span>
+            {% endif %}
+        </div>
+    </td>
+
+    <!-- REQUIRED -->
+    <td>
+        <div class="cell-metric" style="white-space:nowrap;">
+            <i class="fa-solid fa-flag-checkered"></i>
+            <span>
+                {{ target.required_percent }}%
+                {% if target.assigned_total %}({{ target.needed_count }} of {{ target.assigned_total }}){% endif %}
+            </span>
+        </div>
+    </td>
+
+    <!-- PROGRESS -->
+    <td>
+        <div class="progress-wrap">
+            <div class="progress-track">
+                <div class="progress-fill {% if target.status == 'achieved' %}status-completed{% elif target.status == 'missed' or target.status == 'no_leads' %}status-expired{% else %}status-active{% endif %}"
+                     style="width: {{ target.progress_percent }}%;">
+                    <span class="progress-fill-shine"></span>
+                </div>
+            </div>
+            <div class="progress-meta">
+                <span class="progress-text">
+                    {% if target.status == 'achieved' %}
+                    <i class="fa-solid fa-circle-check"></i>
+                    {% elif target.status == 'missed' or target.status == 'no_leads' %}
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    {% else %}
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                    {% endif %}
+                    {{ target.progress_percent }}%
+                </span>
+                <span class="progress-fraction"> {{ target.enrolled_total }}/{{ target.needed_count }} </span>
+            </div>
+            <div class="progress-meta" style="margin-top:2px;">
+                <span class="progress-fraction"> Conversion: {{ target.conversion_percent }}% </span>
+            </div>
+        </div>
+    </td>
+
+    <!-- STATUS -->
+    <td>
+        <span class="status-badge {% if target.status == 'achieved' %}status-completed{% elif target.status == 'missed' or target.status == 'no_leads' %}status-expired{% else %}status-active{% endif %}">
+            {% if target.status == 'achieved' %}
+            <i class="fa-solid fa-circle-check"></i>
+            {% if target.is_exceeded %}Exceeded{% else %}Achieved{% endif %}
+            {% elif target.status == 'missed' %}
+            <i class="fa-solid fa-triangle-exclamation"></i> Missed
+            {% elif target.status == 'no_leads' %}
+            <i class="fa-solid fa-triangle-exclamation"></i> No Leads
+            {% else %}
+            <i class="fa-solid fa-hourglass-half"></i> In Progress
+            {% endif %}
+        </span>
+    </td>
+
+    <!-- ASSIGNED BY -->
+    <td>
+        {% if target.assigned_by %}
+        <div class="cell-metric" style="white-space:nowrap;">
+            <i class="fa-solid fa-user-tie"></i>
+            <span> {{ target.assigned_by.full_name }} </span>
+        </div>
+        {% else %}
+        <span class="cell-empty"><i class="fa-solid fa-minus"></i></span>
+        {% endif %}
+    </td>
+</tr>

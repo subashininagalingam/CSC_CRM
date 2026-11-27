@@ -549,14 +549,21 @@
 
         <div class="over-target-section">
 
-            <h4>Monthly Target Progress{% if uses_lead_capture %} (Lead Capture){% endif %}</h4>
+            <h4>Monthly Target Progress{% if is_sales_performance %} (Enrollment){% elif uses_lead_capture %} (Lead Capture){% endif %}</h4>
 
             <div class="over-target-flex">
 
+                {% if is_sales_performance %}
                 <div class="over-chart-z1">
-                    <p>Total Target</p>
+                    <p>Total Leads Assigned</p>
+                    <h3>{{ target_assigned_leads }} leads</h3>
+                </div>
+                {% endif %}
+
+                <div class="over-chart-z1">
+                    <p>{% if is_sales_performance %}Required Target{% else %}Total Target{% endif %}</p>
                     {% if uses_lead_capture %}
-                    <h3>{{ performance_target }} leads</h3>
+                    <h3>{{ performance_target }} {% if is_sales_performance %}enrollments{% else %}leads{% endif %}</h3>
                     {% else %}
                     <h3>₹{{ staff.monthly_target }}</h3>
                     {% endif %}
@@ -565,9 +572,12 @@
                 <div class="over-chart-z2">
                     <p>Completed</p>
                     {% if uses_lead_capture %}
-                    <h3>{{ completed_amount }} leads</h3>
+                    <h3>{{ completed_amount }} {% if is_sales_performance %}enrollments{% else %}leads{% endif %}</h3>
                     {% else %}
                     <h3>₹{{ completed_amount }}</h3>
+                    {% endif %}
+                    {% if extra_enrolled %}
+                    <span style="font-size:12px;font-weight:600;color:#15803d;">+{{ extra_enrolled }} above target</span>
                     {% endif %}
                 </div>
 
@@ -581,7 +591,7 @@
             <div class="over-progress">
                 <div
                     class="over-progress-bar"
-                    style="width: {{ progress_percentage }}%;"
+                    style="width: {{ progress_bar_percentage }}%;"
                 ></div>
             </div>
 
@@ -598,7 +608,7 @@
 
 <!--==================== Recent Lead ==========================-->
 
-{% if staff.role.role_name == "Sales Exec" %}
+{% if staff.role.role_name == "Sales Exec" or staff.role.role_name == "Sales Exec Lead" %}
 <div class="over-box-recent">
 
 <div class="over-box-head">
@@ -625,7 +635,7 @@
     {% endfor %}
 {% else %}
 <tr>
-    <td colspan="3" class="over-recent-no">No recent leads found</td>
+    <td colspan="4" class="over-recent-no">No recent leads found</td>
 </tr>
 {% endif %}
 

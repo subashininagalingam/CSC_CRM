@@ -29,6 +29,7 @@ Edit Student
 
         <form method="POST" enctype="multipart/form-data" id="studentForm" novalidate>
             {% csrf_token %}
+            <input type="hidden" name="next" value="{{ back_url }}">
 
             <input type="hidden" id="student_id" value="{{ student.id }}">
 
@@ -331,7 +332,7 @@ Edit Student
 
             <!-- ================= FORM ACTIONS ================= -->
             <div class="form-actions">
-                <button type="button" class="btn btn-cancel" onclick="window.history.back()">
+                <button type="button" class="btn btn-cancel" onclick="window.location.href='{{ back_url|escapejs }}'">
                     <i class="fa-solid fa-xmark"></i>
                     Cancel
                 </button>

@@ -1,0 +1,492 @@
+{% extends 'leads/base.html' %}
+{% load static %}
+{% block content %}
+{% include 'partials/toast_messages.html' %}
+<div class="target-container">
+
+    <header class="target-header">
+        <div class="target-header-content">
+
+            <h1 class="target-page-title"> Enrollment Target</h1>
+
+            <p class="target-page-subtitle">
+                {% if is_sales_lead %}
+                Set enrollment targets for your Sales Exec team and track their conversion
+                {% else %}
+                Set enrollment targets for the Sales team and track their conversion
+                {% endif %}
+            </p>
+
+        </div>
+
+        {% if can_assign %}
+        <button type="button" class="btn-assign-target" onclick="openSalesTargetModal()">
+            <i class="fa-solid fa-plus"></i> Assign Target
+        </button>
+        {% endif %}
+    </header>
+
+
+    <!-- SUMMARY CARDS -->
+    <section class="target-summary">
+
+        <div class="summary-card card-total">
+            <div class="summary-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Total Targets </div>
+                <div class="summary-count"> {{ total_count }} </div>
+            </div>
+        </div>
+
+        <div class="summary-card card-active">
+            <div class="summary-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> In Progress </div>
+                <div class="summary-count"> {{ active_count }} </div>
+            </div>
+        </div>
+
+        <div class="summary-card card-completed">
+            <div class="summary-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Achieved </div>
+                <div class="summary-count"> {{ achieved_count }} </div>
+            </div>
+        </div>
+
+        <div class="summary-card card-expired">
+            <div class="summary-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="summary-content">
+                <div class="summary-label"> Missed </div>
+                <div class="summary-count"> {{ missed_count }} </div>
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- TARGET TABLE -->
+    <main class="target-table-card">
+
+        <div class="table-top">
+            <div>
+                <h2> Enrollment Targets </h2>
+                <span class="table-count"> {{ total_count }} Target{{ total_count|pluralize }} </span>
+            </div>
+        </div>
+
+        {% if targets %}
+
+        <div class="table-wrapper">
+            <table class="target-table">
+                <thead>
+                    <tr>
+                        <th> TEAM MEMBER </th>
+                        <th> ASSIGNED LEADS </th>
+                        <th> ENROLLED </th>
+                        <th> REQUIRED </th>
+                        <th> PROGRESS </th>
+                        <th> PERIOD </th>
+                        <th> STATUS </th>
+                        <th> ASSIGNED BY </th>
+                        <th> ACTION </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for target in targets %}
+                    <tr>
+                        <!-- TEAM MEMBER -->
+                        <td>
+                            <div class="member-info">
+                                <span class="member-icon-avatar" style="overflow:hidden;">
+                                    {% if target.assigned_to.profile_photo %}<img src="{{ target.assigned_to.profile_photo.url }}" alt="{{ target.assigned_to.full_name }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;">{% else %}<i class="fa-solid fa-user"></i>{% endif %}
+                                </span>
+                                <div class="member-details">
+                                    <div class="member-name"> {{ target.assigned_to.full_name }} </div>
+                                    <div class="member-role"> {{ target.assigned_to.role.get_role_name_display }} </div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- ASSIGNED LEADS -->
+                        <td>
+                            <div class="cell-metric">
+                                <i class="fa-solid fa-address-card"></i>
+                                <span> {{ target.assigned_total }} lead{{ target.assigned_total|pluralize }} </span>
+                            </div>
+                        </td>
+
+                        <!-- ENROLLED -->
+                        <td>
+                            <div class="cell-metric">
+                                <i class="fa-solid fa-user-graduate"></i>
+                                <span> {{ target.enrolled_total }} </span>
+                                {% if target.extra_enrolled %}
+                                <span title="Enrolled above the required count"
+                                      style="margin-left:6px;font-size:12px;font-weight:600;color:#15803d;">
+                                    +{{ target.extra_enrolled }} extra
+                                </span>
+                                {% endif %}
+                            </div>
+                        </td>
+
+                        <!-- REQUIRED -->
+                        <td>
+                            <div class="cell-metric">
+                                <i class="fa-solid fa-flag-checkered"></i>
+                                <span>
+                                    {{ target.required_percent }}%
+                                    {% if target.assigned_total %}
+                                    ({{ target.needed_count }} of {{ target.assigned_total }})
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </td>
+
+                        <!-- PROGRESS -->
+                        <td>
+                            <div class="progress-wrap">
+                                <div class="progress-track">
+                                    <div class="progress-fill {% if target.status == 'achieved' %}status-completed{% elif target.status == 'missed' or target.status == 'no_leads' %}status-expired{% else %}status-active{% endif %}"
+                                        style="width: {{ target.progress_percent }}%;">
+                                        <span class="progress-fill-shine"></span>
+                                    </div>
+                                </div>
+                                <div class="progress-meta">
+                                    <span class="progress-text">
+                                        {% if target.status == 'achieved' %}
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        {% elif target.status == 'missed' or target.status == 'no_leads' %}
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        {% else %}
+                                        <i class="fa-solid fa-arrow-trend-up"></i>
+                                        {% endif %}
+                                        {{ target.progress_percent }}%
+                                    </span>
+                                    <span class="progress-fraction"> {{ target.enrolled_total }}/{{ target.needed_count }} </span>
+                                </div>
+                                <div class="progress-meta" style="margin-top:2px;">
+                                    <span class="progress-fraction"> Conversion: {{ target.conversion_percent }}% </span>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- PERIOD -->
+                        <td>
+                            <div class="cell-metric">
+                                <i class="fa-regular fa-calendar"></i>
+                                <span> {{ target.start_date|date:"d M" }} &ndash; {{ target.end_date|date:"d M Y" }} </span>
+                            </div>
+                        </td>
+
+                        <!-- STATUS -->
+                        <td>
+                            <span class="status-badge {% if target.status == 'achieved' %}status-completed{% elif target.status == 'missed' or target.status == 'no_leads' %}status-expired{% else %}status-active{% endif %}">
+                                {% if target.status == 'achieved' %}
+                                <i class="fa-solid fa-circle-check"></i>
+                                {% if target.is_exceeded %}Exceeded{% else %}Achieved{% endif %}
+                                {% elif target.status == 'missed' %}
+                                <i class="fa-solid fa-triangle-exclamation"></i> Missed
+                                {% elif target.status == 'no_leads' %}
+                                <i class="fa-solid fa-triangle-exclamation"></i> No Leads
+                                {% else %}
+                                <i class="fa-solid fa-hourglass-half"></i> In Progress
+                                {% endif %}
+                            </span>
+                        </td>
+
+                        <!-- ASSIGNED BY -->
+                        <td>
+                            {% if target.assigned_by %}
+                            <div class="cell-metric">
+                                <i class="fa-solid fa-user-tie"></i>
+                                <span> {{ target.assigned_by.full_name }} </span>
+                            </div>
+                            {% else %}
+                            <span class="cell-empty"><i class="fa-solid fa-minus"></i></span>
+                            {% endif %}
+                        </td>
+
+                        <!-- ACTION -->
+                        <td>
+                            <div class="action-cell">
+                                {% if target.can_edit %}
+                                <button type="button" class="btn-icon-action btn-icon-edit" title="Update target"
+                                    onclick="openSalesEditModal({{ target.id }}, '{{ target.assigned_to.full_name|escapejs }}', {{ target.required_percent }}, '{{ target.start_date|date:'Y-m-d' }}', '{{ target.end_date|date:'Y-m-d' }}', {{ target.assigned_total }}, {{ target.enrolled_total }}, {{ target.needed_count }}, {{ target.progress_percent }}, '{{ target.status }}')">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                {% endif %}
+
+                                {% if target.can_delete %}
+                                <form method="POST" action="{% url 'leads:sales_target_delete' target.id %}"
+                                      onsubmit="return confirm('Delete this enrollment target?');">
+                                    {% csrf_token %}
+
+                                    <button type="submit" class="btn-icon-action btn-icon-delete" title="Delete target">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                {% if not target.can_edit and not target.can_delete %}
+                                <span class="action-locked" title="View only">
+                                    <i class="fa-solid fa-lock"></i>
+                                </span>
+                                {% endif %}
+                            </div>
+                        </td>
+
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <div class="target-empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <p>
+                {% if can_assign %}
+                No enrollment targets assigned yet. Click "Assign Target" to get started.
+                {% else %}
+                No enrollment targets assigned yet.
+                {% endif %}
+            </p>
+        </div>
+
+        {% endif %}
+
+    </main>
+
+</div>
+
+
+{% if can_assign %}
+<!-- ASSIGN ENROLLMENT TARGET MODAL -->
+<div class="target-modal-overlay" id="salesTargetModalOverlay" onclick="closeSalesTargetModal(event)">
+    <div class="target-modal" onclick="event.stopPropagation()">
+
+        <div class="target-modal-header">
+            <h3> Assign Enrollment Target </h3>
+            <button type="button" class="target-modal-close" onclick="closeSalesTargetModal()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="{% url 'leads:sales_target_assign' %}" class="target-modal-form">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="id_sales_assigned_to"> {{ form.assigned_to.label }} </label>
+                {{ form.assigned_to }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_sales_percent"> {{ form.required_percent.label }} </label>
+                {{ form.required_percent }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_sales_start_date"> {{ form.start_date.label }} </label>
+                {{ form.start_date }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_sales_end_date"> {{ form.end_date.label }} </label>
+                {{ form.end_date }}
+            </div>
+
+            <p class="edit-progress-hint">
+                <i class="fa-solid fa-circle-info"></i>
+                Leads assigned to this staff between the start and end date are counted.
+                The target is met when the required % of them get enrolled. Progress updates automatically.
+            </p>
+
+            <div class="target-modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeSalesTargetModal()"> Cancel </button>
+                <button type="submit" class="btn-submit-target"> Assign Target </button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+
+<!-- EDIT ENROLLMENT TARGET MODAL (shared, populated via JS per row) -->
+<div class="target-modal-overlay" id="salesEditModalOverlay" onclick="closeSalesEditModal(event)">
+    <div class="target-modal" onclick="event.stopPropagation()">
+
+        <div class="target-modal-header">
+            <h3> Update Enrollment Target </h3>
+            <button type="button" class="target-modal-close" onclick="closeSalesEditModal()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="POST" id="salesEditForm" class="target-modal-form">
+            {% csrf_token %}
+
+            <div class="edit-member-strip">
+                <span class="member-icon-avatar">
+                    <i class="fa-solid fa-user"></i>
+                </span>
+                <span class="edit-member-name" id="salesEditMemberName"></span>
+            </div>
+
+            <!-- Current progress (read-only, calculated from the leads) -->
+            <div class="edit-progress-info">
+                <div class="progress-wrap">
+                    <div class="progress-track">
+                        <div class="progress-fill" id="salesEditProgressFill" style="width: 0%;">
+                            <span class="progress-fill-shine"></span>
+                        </div>
+                    </div>
+                    <div class="progress-meta">
+                        <span class="progress-text" id="salesEditProgressText">
+                            <i class="fa-solid fa-arrow-trend-up"></i> 0%
+                        </span>
+                        <span class="progress-fraction" id="salesEditProgressFraction"></span>
+                    </div>
+                </div>
+                <p class="edit-progress-hint">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="salesEditPeriodHint"></span>
+                    Progress is calculated automatically from enrolled leads &mdash; only the required % and
+                    end date can be edited here.
+                </p>
+            </div>
+
+            <div class="form-group">
+                <label for="id_edit_sales_percent"> {{ edit_form.required_percent.label }} </label>
+                {{ edit_form.required_percent }}
+            </div>
+
+            <div class="form-group">
+                <label for="id_edit_sales_end_date"> {{ edit_form.end_date.label }} </label>
+                {{ edit_form.end_date }}
+            </div>
+
+            <div class="target-modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeSalesEditModal()"> Cancel </button>
+                <button type="submit" class="btn-submit-target"> Save Changes </button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+{% endif %}
+
+
+{% if can_assign %}
+<script>
+    // ---------- Assign modal ----------
+    function openSalesTargetModal() {
+        document.getElementById('salesTargetModalOverlay').classList.add('show');
+    }
+
+    function closeSalesTargetModal(e) {
+        if (e) e.stopPropagation();
+        document.getElementById('salesTargetModalOverlay').classList.remove('show');
+    }
+
+    // ---------- Edit modal ----------
+    // Base update URL built with a placeholder pk (0), swapped per row on open
+    var salesEditUrlTemplate = "{% url 'leads:sales_target_update' 0 %}";
+
+    function openSalesEditModal(targetId, memberName, requiredPercent, startDate, endDate,
+                                assignedTotal, enrolledTotal, neededCount, progressPercent, status) {
+
+        document.getElementById('salesEditForm').action =
+            salesEditUrlTemplate.replace('/0/', '/' + targetId + '/');
+
+        document.getElementById('salesEditMemberName').textContent = memberName;
+        document.getElementById('id_edit_sales_percent').value = requiredPercent;
+        document.getElementById('id_edit_sales_end_date').value = endDate;
+
+        // the start date is fixed, so it is the minimum for the end date
+        document.getElementById('id_edit_sales_end_date').min = startDate;
+
+        var fillClass = 'status-active';
+        var icon = 'fa-arrow-trend-up';
+
+        if (status === 'achieved') {
+            fillClass = 'status-completed';
+            icon = 'fa-circle-check';
+        } else if (status === 'missed' || status === 'no_leads') {
+            fillClass = 'status-expired';
+            icon = 'fa-triangle-exclamation';
+        }
+
+        var fill = document.getElementById('salesEditProgressFill');
+        fill.style.width = progressPercent + '%';
+        fill.className = 'progress-fill ' + fillClass;
+
+        document.getElementById('salesEditProgressText').innerHTML =
+            '<i class="fa-solid ' + icon + '"></i> ' + progressPercent + '%';
+
+        document.getElementById('salesEditProgressFraction').textContent =
+            enrolledTotal + '/' + neededCount + ' enrolled (' + assignedTotal + ' leads assigned)';
+
+        document.getElementById('salesEditPeriodHint').textContent =
+            'Period starts on ' + startDate + '. ';
+
+        document.getElementById('salesEditModalOverlay').classList.add('show');
+    }
+
+    function closeSalesEditModal(e) {
+        if (e) e.stopPropagation();
+        document.getElementById('salesEditModalOverlay').classList.remove('show');
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeSalesTargetModal();
+            closeSalesEditModal();
+        }
+    });
+
+    // ---------- Open the calendar on click / focus ----------
+    document.addEventListener('DOMContentLoaded', function () {
+
+        function enableDatePicker(id) {
+            var input = document.getElementById(id);
+            if (!input) return;
+
+            ['click', 'focus'].forEach(function (evt) {
+                input.addEventListener(evt, function () {
+                    if (this.showPicker) {
+                        try { this.showPicker(); } catch (err) { /* ignore */ }
+                    }
+                });
+            });
+        }
+
+        enableDatePicker('id_sales_start_date');
+        enableDatePicker('id_sales_end_date');
+        enableDatePicker('id_edit_sales_end_date');
+
+        // today is the earliest start / end date for a new target
+        var today = new Date();
+        var iso = today.getFullYear() + '-' +
+                  String(today.getMonth() + 1).padStart(2, '0') + '-' +
+                  String(today.getDate()).padStart(2, '0');
+
+        var startInput = document.getElementById('id_sales_start_date');
+        var endInput = document.getElementById('id_sales_end_date');
+
+        if (endInput) endInput.min = iso;
+
+        if (startInput && endInput) {
+            startInput.addEventListener('change', function () {
+                if (this.value) endInput.min = this.value > iso ? this.value : iso;
+            });
+        }
+    });
+</script>
+{% endif %}
+
+{% endblock %}

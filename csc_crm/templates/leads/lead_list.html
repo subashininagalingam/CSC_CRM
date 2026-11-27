@@ -31,8 +31,19 @@
                 </div>
             </div>
 
+            <!-- ================= LIMITED EDIT NOTE (Sales Exec) ================= -->
+            {% if limited_edit %}
+            <div class="locked-note">
+                <i class="fa-solid fa-lock"></i>
+                <span>
+                    You can only update the <strong>Next Follow-Up Date</strong> and
+                    <strong>Lead Status</strong>. All other details are locked.
+                </span>
+            </div>
+            {% endif %}
+
             <form action="{% if lead %} {% url 'leads:lead_capture_update' lead.id %} {% else %} {% url 'leads:lead_capture_create' %} {% endif %}"
-                  id="leadForm" method="POST" class="lead-form">
+                  id="leadForm" method="POST" class="lead-form{% if limited_edit %} limited-edit{% endif %}">
 
                 {% csrf_token %}
 
@@ -191,7 +202,7 @@
                             <td>{{ lead.lead_name }}</td>
                             <td>{{ lead.phone_no }}</td>
                             <td>{{ lead.course_interested }}</td>
-                            <td><span class="status-pill">{{ lead.initial_status|title }}</span></td>
+                            <td><span class="status-pill lead-pill-{{ lead.initial_status }}">{{ lead.initial_status|title }}</span></td>
                             <td>{{ lead.next_followup_date }}</td>
                         </tr>
                         {% empty %}

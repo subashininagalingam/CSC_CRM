@@ -24,9 +24,6 @@ Student List
             {% if show_add %}
             
             {% if request.user.staff_profile.role.role_name == "Admin" or request.user.staff_profile.role.role_name == "Manager" %}
-            <a href="{% url 'course_list' %}">
-                <button type="button" class="btn2"><i class="fa-solid fa-list"></i>Course List</button>
-            </a>
             <a href="{% url 'student' %}">
                 <button type="button" class="btn2"><i class="fa-solid fa-plus"></i> Add New Student</button>
             </a>

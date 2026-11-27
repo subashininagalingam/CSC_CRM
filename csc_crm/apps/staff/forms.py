@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from .models import *
 from datetime import date
 from .validators import clean_indian_mobile, clean_person_name, validate_staff_password
+from .password_vault import encrypt_password
 
 class StaffForm(forms.ModelForm):
     """Form Adding/Editing Staff members"""
@@ -36,7 +37,7 @@ class StaffForm(forms.ModelForm):
         model = Staff
         fields = [
             'employee_id', 'first_name', 'last_name', 'email', 'phone',
-            'role', 'department', 'monthly_target', 'performance_rating',
+            'role', 'department', 'performance_rating',
             'status', 'date_of_joining', 'date_of_birth', 'profile_photo',
             'gender', 'blood_group', 'address', 'reporting_manager',
             'emergency_contact_name', 'emergency_contact_phone', 'skills',
@@ -86,13 +87,7 @@ class StaffForm(forms.ModelForm):
                 'class':'form-control',
                 'id':'departmentInput',
                 }),
-            'monthly_target': forms.TextInput(attrs={
-                'class' : 'form-control',
-                'placeholder' : '500000',
-                'inputmode': 'decimal',
-                'autocomplete': 'off',
-                'id': 'monthlyTargetInput',
-            }),
+            
             'profile_photo': forms.FileInput(attrs={
                 'class': 'form-control',
                 'accept': 'image/*',
@@ -303,7 +298,6 @@ class StaffForm(forms.ModelForm):
         date_of_birth = cleaned_data.get('date_of_birth')
         date_of_joining = cleaned_data.get('date_of_joining')
         role = cleaned_data.get('role')
-        monthly_target = cleaned_data.get('monthly_target')
 
         # ================= DATE VALIDATION =================
 
@@ -336,19 +330,8 @@ class StaffForm(forms.ModelForm):
                     'Employee must be at least 18 years old.'
                 )
 
-        # ================= MONTHLY TARGET VALIDATION =================
-
-        roles_need_monthly_target = [
-            'manager',
-            'bde',
-            'telecall',
-            'telecaller',
-            'sales exec',
-            'sales executive',
-            'sales_exec',
-            'sales_executive',
-        ]
-
+        # ================= REPORTING MANAGER VALIDATION =================
+                # role name (used by the reporting manager rules below)
         role_name = ''
 
         if role:
@@ -358,30 +341,6 @@ class StaffForm(forms.ModelForm):
                 role_name = str(role)
 
         role_name = role_name.strip().lower().replace('_', ' ')
-
-        if role_name in roles_need_monthly_target:
-
-            # If Django already found an error in monthly_target,
-            # do not add another duplicate error.
-            if 'monthly_target' not in self.errors:
-
-                if monthly_target is None:
-                    self.add_error(
-                        'monthly_target',
-                        'Monthly target is required for this role.'
-                    )
-
-                elif monthly_target <= 0:
-                    self.add_error(
-                        'monthly_target',
-                        'Monthly target must be greater than 0.'
-                    )
-
-        else:
-            cleaned_data['monthly_target'] = None
-
-        # ================= REPORTING MANAGER VALIDATION =================
-
         reporting_manager = cleaned_data.get('reporting_manager')
 
         REPORTING_MANAGER_RULES = {
@@ -418,13 +377,36 @@ class StaffForm(forms.ModelForm):
     def clean_profile_photo(self):
         photo = self.cleaned_data.get('profile_photo')
 
-        if photo:
+        # Only a NEWLY uploaded file has a size.  When no new photo is chosen,
+        # Django returns the photo already stored (a Cloudinary resource), which
+        # has no .size - so there is nothing to check.
+        size = getattr(photo, 'size', None)
 
-            if photo.size > 2 * 1024 * 1024:
-                raise ValidationError('Photo must be less than 2 MB.')
-                
+        if size is not None and size > 2 * 1024 * 1024:
+            raise ValidationError('Photo must be less than 2 MB.')
+
         return photo
         
+
+    def save(self, commit=True):
+        """
+        Keep an encrypted, viewable copy of the password (Edit Staff page,
+        Admin / Manager only) every time a password is typed in this form -
+        for both Add Staff and Edit Staff, with commit=True or commit=False.
+        A blank password (Edit Staff) leaves the saved copy untouched.
+        """
+        instance = super().save(commit=False)
+
+        password = self.cleaned_data.get('password')
+        if password:
+            instance.password_copy = encrypt_password(password)
+
+        if commit:
+            instance.save()
+            self._save_m2m()
+
+        return instance
+
 
 class EditStaffForm(StaffForm):
     """
@@ -537,7 +519,7 @@ class StaffQuickEditForm(forms.ModelForm):
     """Quick edit form for inline updates"""
     class Meta:
         model = Staff
-        fields = ['status', 'performance_rating', 'monthly_target']
+        fields = ['status', 'performance_rating']
         widgets = {
             'status': forms.Select(attrs={'class': 'form-select-field'}),
             'performance_rating': forms.NumberInput(attrs={
@@ -545,10 +527,7 @@ class StaffQuickEditForm(forms.ModelForm):
                 'min': '1',
                 'max': '5',
                 }),
-            'monthly_target': forms.NumberInput(attrs={
-                'class': 'form-input-field',
-                'step': '0.01',
-            }),
+            
         }
 
 # =========================== STAFF OVERVIER FORM =============================

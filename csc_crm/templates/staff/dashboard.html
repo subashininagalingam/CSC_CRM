@@ -446,7 +446,6 @@
                 <small>Not completed in time</small>
             </div>
         </div>
-        {% if my_capture_target %}
         <div class="dash-stat-card">
     <div class="dash-stat-icon icon-gray">
         <i class="fa-solid fa-chart-line"></i>
@@ -457,7 +456,6 @@
         <small>{{ marketing_team_progress_percent }}% complete</small>
     </div>
 </div>
-        {% endif %}
 
        <div class="dash-stat-card">
             <div class="dash-stat-icon icon-blue">
@@ -957,6 +955,26 @@
                 <li><i class="dash-dot" style="background:#f59e0b;"></i>Active <b>{{ marketing_team_targets_active }}</b></li>
                 <li><i class="dash-dot" style="background:#ef4444;"></i>Expired <b>{{ marketing_team_targets_expired }}</b></li>
             </ul>
+
+            <div class="dash-attendance-progress" style="margin-top:14px;">
+                <div class="dash-progress-top">
+                    <span>Targets completed</span>
+                    <strong>{{ marketing_team_targets_completed }}/{{ marketing_team_targets_total }} ({{ marketing_team_completed_percent }}%)</strong>
+                </div>
+                <div class="dash-progress-bar">
+                    <div class="dash-progress-fill" style="width: {{ marketing_team_completed_percent|default:0 }}%;"></div>
+                </div>
+            </div>
+
+            <div class="dash-attendance-progress" style="margin-top:14px;">
+                <div class="dash-progress-top">
+                    <span>Leads captured vs team target</span>
+                    <strong>{{ marketing_team_achieved_count }}/{{ marketing_team_target_count }} ({{ marketing_team_progress_percent }}%)</strong>
+                </div>
+                <div class="dash-progress-bar">
+                    <div class="dash-progress-fill" style="width: {{ marketing_team_progress_percent|default:0 }}%;"></div>
+                </div>
+            </div>
 
         </div>
         {% endif %}
