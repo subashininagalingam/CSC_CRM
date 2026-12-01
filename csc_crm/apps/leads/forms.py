@@ -7,6 +7,9 @@ from .models import *
 from .permissions import ROLE_GROUPS, group_of_user
 
 
+EMAIL_MAX_LENGTH = 40
+
+
 class LeadCaptureForm(forms.ModelForm):
 
     class Meta:
@@ -49,6 +52,10 @@ class LeadCaptureForm(forms.ModelForm):
         self.fields['lead_name'].max_length = 20
         self.fields['lead_name'].widget.attrs['maxlength'] = '20'
 
+        # Email rule: 40 characters max (same limit as lead_form JS).
+        # The widget attribute works even if the JS does not load.
+        self.fields['email'].widget.attrs['maxlength'] = str(EMAIL_MAX_LENGTH)
+
         # Course list comes from the Course model (managed on the Courses page)
         self.fields['course_interested'].queryset = Course.objects.order_by('course_name')
         self.fields['course_interested'].empty_label = 'Select Course'
@@ -77,6 +84,17 @@ class LeadCaptureForm(forms.ModelForm):
         phone = self.initial.get('phone_no') or getattr(self.instance, 'phone_no', '')
         if phone and not self.is_bound:
             self.initial['phone_no'] = phone[-10:]
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip()
+
+        if len(email) > EMAIL_MAX_LENGTH:
+            raise forms.ValidationError(
+                f'Email must not exceed {EMAIL_MAX_LENGTH} characters.'
+            )
+
+        # empty stays NULL, because the column is unique
+        return email or None
 
     def clean_lead_name(self):
         return clean_person_name(self.cleaned_data.get('lead_name'))

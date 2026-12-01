@@ -361,6 +361,7 @@ Student Registration
 // 15. Educational Qualification - letters, space, "." and "," only
 //     (validated on input / blur / submit + server error mapping)
 // 16. Email - maximum 40 characters
+// 17. Guardian Name - maximum 40 characters
 // ============================================================
 
 console.log("register.js v4 loaded");
@@ -412,6 +413,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Email maximum length
     const EMAIL_MAX_LENGTH = 40;
 
+    // Guardian Name maximum length
+    const GUARDIAN_NAME_MAX_LENGTH = 40;
+
     const photoProgressBar = document.getElementById("photoProgressBar");
     const photoProgressText = document.getElementById("PhotoProgressText");
     const removePhotoBtn = document.getElementById("removePhotoBtn");
@@ -456,6 +460,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (emailInput) {
         emailInput.placeholder = "e.g. name@example.com";
         emailInput.setAttribute("maxlength", String(EMAIL_MAX_LENGTH));
+    }
+
+    if (guardianNameInput) {
+        guardianNameInput.setAttribute(
+            "maxlength",
+            String(GUARDIAN_NAME_MAX_LENGTH)
+        );
     }
 
     if (phoneInput) {
@@ -1012,6 +1023,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // ============================================================
+    // GUARDIAN NAME VALIDATION
+    // (required, alphabets only, maximum 40 characters)
+    // ============================================================
+
+    function validateGuardianName() {
+
+        if (
+            guardianNameInput &&
+            guardianNameInput.value.trim().length > GUARDIAN_NAME_MAX_LENGTH
+        ) {
+            showError(
+                guardianNameInput,
+                `Guardian Name must not exceed ${GUARDIAN_NAME_MAX_LENGTH} characters.`
+            );
+            return false;
+        }
+
+        return validateName(guardianNameInput, "Guardian Name");
+    }
+
+
+    // ============================================================
     // LETTER ONLY INPUT
     // (optional: custom allowed characters + regex + message)
     // ============================================================
@@ -1044,6 +1077,12 @@ document.addEventListener("DOMContentLoaded", () => {
     bindLetterOnly(lastNameInput, "Last Name");
 
     bindLetterOnly(guardianNameInput, "Guardian Name");
+
+    // runs after the letter-only check -> adds the 40 character check
+    if (guardianNameInput) {
+        guardianNameInput.addEventListener("input", validateGuardianName);
+        guardianNameInput.addEventListener("blur", validateGuardianName);
+    }
 
     // Educational Qualification -> letters, space, "." and ","
     bindLetterOnly(
@@ -2232,7 +2271,7 @@ document.addEventListener("DOMContentLoaded", () => {
             valid = false;
         }
 
-        if (!validateName(guardianNameInput, "Guardian Name")) {
+        if (!validateGuardianName()) {
             valid = false;
         }
 

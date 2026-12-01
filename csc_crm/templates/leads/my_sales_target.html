@@ -108,16 +108,18 @@
                 </thead>
 
                 <tbody>
-                    {% if current %}
-                        {% include 'partials/my_target_row.html' with target=current is_current=True %}
-                    {% endif %}
-
-                    {% for target in history %}
-                        {% include 'partials/my_target_row.html' %}
+                    {% for target in page_obj %}
+                        {% if current and target.pk == current.pk %}
+                            {% include 'partials/my_target_row.html' with is_current=True %}
+                        {% else %}
+                            {% include 'partials/my_target_row.html' %}
+                        {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+
+        {% include 'partials/target_pagination.html' %}
 
         {% if current %}
         <p style="margin:0;padding:14px 20px;font-size:12px;color:#6b7280;">

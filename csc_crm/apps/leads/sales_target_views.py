@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -12,6 +13,22 @@ from .permissions import PERMISSIONS, ROLE_GROUPS, get_group, leads_permission
 
 def _my_staff(request):
     return getattr(request.user, 'staff_profile', None)
+
+
+TARGETS_PER_PAGE = 10
+
+
+def _paginate(request, items):
+    """Returns the context needed by partials/target_pagination.html"""
+    paginator = Paginator(items, TARGETS_PER_PAGE)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    return {
+        'page_obj': page_obj,
+        'page_range': list(
+            paginator.get_elided_page_range(page_obj.number, on_each_side=1, on_ends=1)
+        ),
+    }
 
 
 def _sales_exec_role_filter():
@@ -98,8 +115,12 @@ def sales_target_list(request):
 
     can_assign = group in PERMISSIONS['sales_target_manage']
 
+    # paginate after the counts, so the summary cards cover every target
+    pagination = _paginate(request, targets)
+
     context = {
-        'targets': targets,
+        'targets': pagination['page_obj'],
+        **pagination,
 
         'form': SalesTargetForm(user=request.user) if can_assign else None,
         'edit_form': SalesTargetUpdateForm() if can_assign else None,
@@ -152,9 +173,13 @@ def my_sales_target(request):
 
     history = [t for t in targets if t is not current]
 
+    # one table: the running target first, then the others
+    rows = ([current] if current else []) + history
+
     context = {
         'current': current,
         'history': history,
+        **_paginate(request, rows),
         'page_title': 'My Enrollment Target',
     }
 

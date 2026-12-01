@@ -1341,8 +1341,16 @@ def my_lead_capture_target(request):
 
     progress_form = LeadCaptureTargetProgressForm()
 
+    # list() keeps can_update_progress on the objects; counts above cover every target
+    paginator = Paginator(list(targets), 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     context = {
-        'targets': targets,
+        'targets': page_obj,
+        'page_obj': page_obj,
+        'page_range': list(
+            paginator.get_elided_page_range(page_obj.number, on_each_side=1, on_ends=1)
+        ),
         'progress_form': progress_form,
         'active_count': active_count,
         'completed_count': completed_count,
